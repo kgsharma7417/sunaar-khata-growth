@@ -1,0 +1,610 @@
+import { useState, useEffect } from 'react'
+import { ArrowRight, Plus, Download, ChevronRight, ArrowUpRight } from 'lucide-react'
+import { InvestmentTable, RoundCard } from './Dashboard'
+import { useUI, Tag, Transactions, Stats, Row, Empty, Demo, money, date } from './ui'
+import { api } from './services'
+
+function Calculator() {
+  const { t } = useUI()
+  const [amount, setAmount] = useState('10000')
+  const [months, setMonths] = useState(12)
+  const [by, setBy] = useState('investor')
+  const [q, result] = useState()
+  useEffect(() => {
+    let valid = true
+    result(null)
+    const timer = setTimeout(
+      () =>
+        api({ type: 'calculate', amount, months, by })
+          .then((x) => valid && result(x))
+          .catch(() => valid && result(null)),
+      120,
+    )
+    return () => {
+      valid = false
+      clearTimeout(timer)
+    }
+  }, [amount, months, by])
+  return (
+    <>
+      <div className="cards">
+        <section className="card stack">
+          <h2>{t('Investment calculator', 'निवेश कैलकुलेटर')}</h2>
+          <label>
+            {t('Principal (₹)', 'मूलधन (₹)')}
+            <input
+              type="number"
+              min="2000"
+              step=".01"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </label>
+          <label>
+            {t('Duration', 'अवधि')}
+            <select value={months} onChange={(e) => setMonths(+e.target.value)}>
+              {Array.from({ length: 13 }, (_, i) => (
+                <option key={i} value={i}>
+                  {i
+                    ? i + t(i === 1 ? ' month' : ' months', ' महीने')
+                    : t('Less than a month', 'एक महीने से कम')}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t('Initiated by', 'किसके अनुरोध पर')}
+            <select value={by} onChange={(e) => setBy(e.target.value)}>
+              <option value="investor">{t('Investor', 'निवेशक')}</option>
+              <option value="shop">Sunaar Khata</option>
+            </select>
+          </label>
+        </section>
+        <section className="card stack">
+          <h2>{t('Illustrative payout', 'भुगतान का उदाहरण')}</h2>
+          {!q ? (
+            <p>{t('Minimum ₹2,000. Use up to two decimals.', 'न्यूनतम ₹2,000। दो दशमलव तक राशि भरें।')}</p>
+          ) : q.rate === null ? (
+            <p>
+              {t(
+                'Shop settlement before one month is undecided.',
+                'एक महीने से पहले दुकान के निपटान का नियम तय नहीं है।',
+              )}
+            </p>
+          ) : (
+            <>
+              <Row label={t('Annual simple interest', 'वार्षिक साधारण ब्याज')}>{q.rate}%</Row>
+              <Row label={t('Estimated interest', 'अनुमानित ब्याज')}>
+                <span className="green">{money(q.interest, true)}</span>
+              </Row>
+              <h2 className="gold">{money(q.total, true)}</h2>
+            </>
+          )}
+          <p>
+            {t(
+              'Examples use proportional months. Demo records use elapsed days ÷ 365 before maturity.',
+              'उदाहरण महीनों के अनुपात पर हैं। डेमो में परिपक्वता से पहले वास्तविक दिन ÷ 365 का उपयोग है।',
+            )}
+          </p>
+        </section>
+      </div>
+      <Demo />
+    </>
+  )
+}
+function Profile() {
+  const {
+    d: { profile: p },
+    t,
+    run,
+    busy,
+  } = useUI()
+  const [nominee, select] = useState(!!p.nominee)
+  return (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault()
+        run({ type: 'profile', ...Object.fromEntries(new FormData(e.currentTarget)) })
+      }}
+    >
+      <Demo />
+      <div className="cards">
+        <section className="card stack">
+          <h2>{p.id}</h2>
+          <label>
+            {t('Full name', 'पूरा नाम')}
+            <input name="name" required maxLength="60" defaultValue={p.name} />
+          </label>
+          <Row label={t('Demo verification', 'डेमो सत्यापन')}>
+            {p.verified ? t('Reviewed', 'जाँच पूरी') : t('Pending', 'लंबित')}
+          </Row>
+          <p>
+            {t(
+              'Identity checks are simulated. Do not upload identity or bank documents.',
+              'सत्यापन केवल डेमो है। पहचान या बैंक दस्तावेज़ अपलोड न करें।',
+            )}
+          </p>
+        </section>
+        <section className="card stack">
+          <h2>{t('Nominee', 'नॉमिनी')}</h2>
+          <label>
+            <input type="checkbox" checked={nominee} onChange={(e) => select(e.target.checked)} />
+            {t('Include a nominee', 'नॉमिनी रखें')}
+          </label>
+          {nominee && (
+            <>
+              <label>
+                {t('Nominee name', 'नॉमिनी का नाम')}
+                <input name="nominee" required maxLength="60" defaultValue={p.nominee?.name} />
+              </label>
+              <label>
+                {t('Test mobile', 'टेस्ट मोबाइल')}
+                <input
+                  name="mobile"
+                  required
+                  pattern="[6-9][0-9]{9}"
+                  inputMode="numeric"
+                  defaultValue={p.nominee?.mobile}
+                />
+              </label>
+              <label>
+                {t('Relationship', 'रिश्ता')}
+                <input name="relationship" required maxLength="60" defaultValue={p.nominee?.relationship} />
+              </label>
+            </>
+          )}
+        </section>
+      </div>
+      <button disabled={busy} className="btn primary">
+        {t('Save profile', 'सेव करें')}
+      </button>
+    </form>
+  )
+}
+function Payments() {
+  const { d, t, admin, tr, open, hi } = useUI()
+  return (
+    <section className="card">
+      <h2>{t('Payment reviews', 'भुगतान की जाँच')}</h2>
+      {!d.payments.length && <Empty />}
+      {d.payments.map((p) => (
+        <div className="between record" key={p.id}>
+          <div>
+            <b>
+              {p.id} · {money(p.amount, true)}
+            </b>
+            <small>
+              {p.owner} · {p.round} · {date(p.date, hi)} · {tr(p.method)}
+            </small>
+            <small>{p.ref}</small>
+          </div>
+          <div className="actions">
+            <Tag value={p.status} />
+            {admin && p.status === 'Pending' && (
+              <>
+                <button className="btn" onClick={() => open('payment', p, 'Rejected')}>
+                  {t('Reject', 'अस्वीकार')}
+                </button>
+                <button className="btn primary" onClick={() => open('payment', p, 'Confirmed')}>
+                  {t('Verify & confirm', 'जाँच कर पुष्टि करें')}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      ))}
+    </section>
+  )
+}
+function Withdrawals() {
+  const { d, t, tr, open, admin, hi } = useUI()
+  const next = {
+    Requested: 'Under review',
+    'Under review': 'Approved',
+    Approved: 'Processing',
+    Processing: 'Completed',
+    Failed: 'Processing',
+  }
+  return (
+    <>
+      <div className="between">
+        <h2>{t('Withdrawals & renewals', 'निकासी और नवीनीकरण')}</h2>
+        {!admin && (
+          <button className="btn primary" onClick={() => open('choose')}>
+            <Plus size={16} />
+            {t('New request', 'नया अनुरोध')}
+          </button>
+        )}
+      </div>
+      <p className="notice">
+        {t(
+          'Full investments only. Estimated processing time is 2–7 days. Interest stops at request. Day type is pending.',
+          'केवल पूरा निवेश। प्रस्तावित प्रक्रिया 2–7 दिन। अनुरोध के बाद ब्याज रुकता है। दिन के प्रकार पर निर्णय बाकी है।',
+        )}
+      </p>
+      <section className="card">
+        {!d.requests.length && <Empty />}
+        {d.requests.map((w) => (
+          <div className="record between" key={w.id}>
+            <div>
+              <b>
+                {w.id} · {w.investment} · {tr(w.kind)}
+              </b>
+              <small>
+                {date(w.date, hi)} · {tr(w.method)} · {w.rate}% · {t('Interest', 'ब्याज')}{' '}
+                {money(w.interest, true)}
+              </small>
+              <small>
+                {w.ref} {w.renewed}
+              </small>
+            </div>
+            <div className="actions">
+              <strong>{money(w.total, true)}</strong>
+              <Tag value={w.status} />
+              {admin && next[w.status] && (
+                <>
+                  <button className="btn" onClick={() => open('review', w, next[w.status])}>
+                    {tr(next[w.status])}
+                    <ArrowRight size={14} />
+                  </button>
+                  {w.status === 'Processing' && (
+                    <button className="btn" onClick={() => open('review', w, 'Failed')}>
+                      {t('Mark failed', 'विफल')}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        ))}
+      </section>
+    </>
+  )
+}
+function Admin() {
+  const { d, t, open, hi } = useUI()
+  const s = d.summary
+  return (
+    <>
+      <div className="between">
+        <h2>{t('Demo ledger', 'डेमो खाता')}</h2>
+        <button className="btn" onClick={() => open('clock')}>
+          {date(d.date, hi)} <ChevronRight size={14} />
+        </button>
+      </div>
+      <Stats
+        rows={[
+          [t('Investors', 'निवेशक'), d.users.length],
+          [t('Total received', 'कुल प्राप्त'), money(s.received, true)],
+          [t('Active investments', 'सक्रिय निवेश'), s.active],
+          [t('Outstanding principal', 'बकाया मूलधन'), money(s.amount, true)],
+          [t('Est. interest liability', 'अनुमानित ब्याज देयता'), money(s.interest, true)],
+          [t('Interest settled', 'निपटाया ब्याज'), money(s.paid, true)],
+          [t('Available reserve', 'उपलब्ध रिज़र्व'), money(d.reserves[0].amount, true)],
+          [t('Pending withdrawals', 'लंबित निकासी'), s.pending],
+          [t('Open rounds', 'खुले राउंड'), d.rounds.filter((r) => r.status === 'Open').length],
+        ]}
+      />
+      <div className="actions">
+        <button className="btn" onClick={() => open('reserve')}>
+          {t('Record reserve', 'रिज़र्व दर्ज करें')}
+        </button>
+        <a className="btn primary" href="#admin-rounds">
+          {t('Manage funding', 'फ़ंडिंग प्रबंधन')}
+        </a>
+      </div>
+      <Payments />
+      <h2>{t('Upcoming maturities', 'आगामी परिपक्वताएँ')}</h2>
+      <InvestmentTable
+        items={d.items.filter((i) => !i.closed).sort((a, b) => a.maturity.localeCompare(b.maturity))}
+      />
+    </>
+  )
+}
+function Illustration() {
+  const { t } = useUI()
+  const [result, show] = useState(null)
+  const fields = [
+    ['capital', t('Total principal', 'कुल मूलधन'), 200000],
+    ['deployed', t('Capital deployed', 'कारोबार में लगी राशि'), 200000],
+    ['expenses', t('Operating costs', 'संचालन खर्च'), 0],
+    ['losses', t('Losses', 'नुकसान'), 0],
+  ]
+  return (
+    <form
+      className="card stack"
+      onChange={() => show(null)}
+      onSubmit={async (e) => {
+        e.preventDefault()
+        try {
+          show(await api({ type: 'illustration', ...Object.fromEntries(new FormData(e.currentTarget)) }))
+        } catch {
+          show(false)
+        }
+      }}
+    >
+      <h2>{t('One-year profit and loss example', 'एक साल का लाभ और हानि उदाहरण')}</h2>
+      <div className="stats">
+        {fields.map(([key, label, initial]) => (
+          <label key={key}>
+            {label} (₹)
+            <input type="number" step=".01" min="0" name={key} required defaultValue={initial} />
+          </label>
+        ))}
+      </div>
+      <button className="btn primary">{t('Calculate example', 'उदाहरण देखें')}</button>
+      {result === false && (
+        <p className="error">
+          {t(
+            'Check amounts. Deployed capital cannot exceed total principal.',
+            'राशि जाँचें। कारोबार में लगी राशि मूलधन से अधिक नहीं हो सकती।',
+          )}
+        </p>
+      )}
+      {result && (
+        <div>
+          <Row label={t('Borrower interest at 18%', 'ग्राहक ब्याज 18%')}>{money(result.income, true)}</Row>
+          <Row label={t('Investor interest at 12%', 'निवेशक ब्याज 12%')}>{money(result.liability, true)}</Row>
+          <Row label={t('Gross margin', 'सकल मार्जिन')}>{money(result.gross, true)}</Row>
+          <Row label={t('Estimated result before tax', 'कर से पहले अनुमानित परिणाम')}>
+            {money(result.net, true)}
+          </Row>
+        </div>
+      )}
+    </form>
+  )
+}
+function Reports() {
+  const { d, t, hi, tr } = useUI()
+  const [report, choose] = useState('items')
+  const sources = {
+    items: t('Investments & maturities', 'निवेश और परिपक्वता'),
+    requests: t('Withdrawals & renewals', 'निकासी और नवीनीकरण'),
+    events: t('Transactions', 'लेनदेन'),
+    reserves: t('Reserve history', 'रिज़र्व इतिहास'),
+    audit: t('Audit log', 'ऑडिट लॉग'),
+  }
+  const rows = d[report]
+  const download = () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify({ unit: 'INR paise', date: d.date, rows }, null, 2)], {
+        type: 'application/json',
+      }),
+    )
+    a.download = report + '-demo.json'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 500)
+  }
+  return (
+    <>
+      <Illustration />
+      <section className="card stack">
+        <h2>{t('Financial reports', 'वित्तीय रिपोर्ट')}</h2>
+        <select value={report} onChange={(e) => choose(e.target.value)}>
+          {Object.entries(sources).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        <button className="btn" disabled={!rows.length} onClick={download}>
+          <Download size={16} />
+          JSON · {rows.length}
+        </button>
+        {!rows.length && <Empty />}
+        <div>
+          {rows.map((r, n) => (
+            <Row label={date(r.date, hi) + ' · ' + (r.id || n + 1)} key={n}>
+              {report === 'audit'
+                ? [tr(r.actor), tr(r.type), r.subject, tr(r.state)].join(' ')
+                : [
+                    tr(r.status || r.type),
+                    r.maturity && date(r.maturity, hi),
+                    money(r.amount ?? r.total, true),
+                  ].join(' ')}
+            </Row>
+          ))}
+        </div>
+      </section>
+      <p className="notice">
+        {t(
+          'Illustration only. At full deployment and recovery for one year, 18% borrower interest less 12% investor interest leaves 6 percentage points before expenses, taxes and losses. Actual profit data is unavailable.',
+          'केवल उदाहरण। पूरे वर्ष पूरी राशि लगने और वसूली पर 18% ग्राहक ब्याज में से 12% निवेशक ब्याज घटाकर 6 प्रतिशत अंक बचते हैं। खर्च, कर और हानि अलग हैं। वास्तविक लाभ का डेटा उपलब्ध नहीं है।',
+        )}
+      </p>
+    </>
+  )
+}
+function Support({ policy }) {
+  const { t, community } = useUI()
+  const faqs = [
+    [
+      t('How is capital used?', 'राशि कहाँ लगती है?'),
+      t(
+        'Sunaar Khata proposes lending against gold and silver jewellery. Capital is requested only for business needs. New investor money will not fund older payouts. Operator identity and shop address must be verified before launch.',
+        'सुना​र खाता सोना और चाँदी गिरवी रखकर ऋण देने की योजना है। पूंजी केवल कारोबारी ज़रूरत के लिए होगी। पुराने भुगतान नए निवेश से नहीं होंगे। लॉन्च से पहले संचालक और दुकान के पते का सत्यापन बाकी है।',
+      ),
+    ],
+    [
+      t('Funding & interest', 'फ़ंडिंग और ब्याज'),
+      t(
+        'Minimum ₹2,000 per investment, up to the remaining round limit. Multiple investments are allowed. Proposed simple interest is 12% annually for 12 months, payable at maturity or eligible settlement. No monthly payouts.',
+        'न्यूनतम ₹2,000 और अधिकतम राउंड की शेष सीमा है। कई निवेश संभव हैं। 12 महीने पर 12% वार्षिक साधारण ब्याज प्रस्तावित है। भुगतान परिपक्वता या पात्र निपटान पर होगा, हर महीने नहीं।',
+      ),
+    ],
+    [
+      t('Withdrawal & settlement', 'निकासी और निपटान'),
+      t(
+        'Request a full withdrawal anytime for one investment. Before one month the rate is 0%, then 7% annually until maturity. Shop-initiated early settlement pays 12% annually for elapsed time from one month onward. Earlier shop settlements await a decision. Interest stops at request. Processing is proposed at 2–7 days.',
+        'एक निवेश की पूरी निकासी कभी भी माँग सकते हैं। एक महीने से पहले 0%, उसके बाद परिपक्वता से पहले 7% वार्षिक। एक महीने के बाद दुकान द्वारा जल्दी निपटान पर वास्तविक अवधि के लिए 12% वार्षिक। इससे पहले का नियम लंबित है। अनुरोध पर ब्याज रुकता है। प्रक्रिया 2–7 दिन प्रस्तावित है।',
+      ),
+    ],
+    [
+      t('How are estimates calculated?', 'अनुमान कैसे बनते हैं?'),
+      t(
+        'The demo counts elapsed days from confirmation, divides by 365 and rounds to the nearest paisa. A month ends on the next calendar anniversary or month end. These conventions, leap years and the settlement cutoff await approval.',
+        'डेमो में पुष्टि के बाद के बीते दिन ÷ 365 और निकटतम पैसे तक राउंडिंग होती है। अगले महीने की वही तारीख या आखिरी दिन एक महीना माना है। ये नियम, लीप वर्ष और अंतिम निपटान तारीख तय होना बाकी हैं।',
+      ),
+    ],
+    [
+      t('Renewals, methods & fees', 'नवीनीकरण, माध्यम और शुल्क'),
+      t(
+        'At maturity withdraw in full, renew principal or renew principal plus interest. Renewal needs consent and an open round with capacity. Proposed methods are UPI, bank transfer and cash within applicable limits. No hidden or service fees are proposed. Taxes and deductions remain under review.',
+        'अवधि पूरी होने पर पूरी निकासी, मूलधन या ब्याज सहित नवीनीकरण चुनें। सहमति और राउंड में जगह आवश्यक है। UPI, बैंक ट्रांसफ़र और अनुमत सीमा में नकद प्रस्तावित हैं। कोई छिपा या सेवा शुल्क प्रस्तावित नहीं है। कर और कटौती की समीक्षा बाकी है।',
+      ),
+    ],
+    [
+      t('Privacy & nominee', 'गोपनीयता और नॉमिनी'),
+      t(
+        'Use fictional records only. Demo profiles, nominees and transactions are kept locally or in a configured test database. Admin reviewers can see them. Never post private information in the WhatsApp group. Nominee claims would require document and succession review.',
+        'केवल काल्पनिक डेमो डेटा भरें। प्रोफ़ाइल, नॉमिनी और लेनदेन स्थानीय या टेस्ट डेटाबेस में रखे जाते हैं। प्रशासक इन्हें देख सकते हैं। WhatsApp समूह में निजी जानकारी न दें। नॉमिनी के दावे पर दस्तावेज़ और उत्तराधिकार सत्यापन आवश्यक होगा।',
+      ),
+    ],
+  ]
+  return (
+    <>
+      <p className="notice">
+        {t(
+          'Internal demo only. No offer or guaranteed return. Defaults, metal price changes, delayed recovery, fraud, data risks, expenses and simultaneous withdrawals can cause payment delays or loss of principal. Legal and financial review is pending.',
+          'केवल आंतरिक डेमो। कोई निवेश प्रस्ताव या गारंटी नहीं। ऋण चूक, धातु की कीमत, वसूली में देरी, धोखाधड़ी, डेटा जोखिम, खर्च और एक साथ निकासी से भुगतान में देरी या मूलधन का नुकसान हो सकता है। कानूनी और वित्तीय समीक्षा बाकी है।',
+        )}
+      </p>
+      <section className="card">
+        <h2>
+          {policy
+            ? t('Draft terms & privacy', 'प्रस्तावित शर्तें और गोपनीयता')
+            : t('Frequently asked questions', 'सामान्य सवाल')}
+        </h2>
+        {faqs.map(([q, a], i) => (
+          <details key={q} open={policy || i === 0}>
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </section>
+      <section className="card stack">
+        <h2>Sunaar Khata – Growth Community</h2>
+        <p>
+          {t(
+            'Public updates only. Keep personal, bank and investment details private.',
+            'केवल सामान्य सूचनाएँ। निजी, बैंक और निवेश जानकारी साझा न करें।',
+          )}
+        </p>
+        {community && (
+          <a className="btn" href={community} target="_blank" rel="noreferrer">
+            WhatsApp <ArrowUpRight size={16} />
+          </a>
+        )}
+      </section>
+    </>
+  )
+}
+export default function Pages({ page }) {
+  const { d, admin, t, open, busy, run } = useUI()
+  const [filter, setFilter] = useState(0)
+  switch (page) {
+    case 'rounds':
+      return (
+        <>
+          <div className="between">
+            <h2>{t('All rounds', 'सभी राउंड')}</h2>
+            {admin && (
+              <button className="btn primary" onClick={() => open('round')}>
+                <Plus size={16} />
+                {t('Create round', 'राउंड बनाएं')}
+              </button>
+            )}
+          </div>
+          <Demo />
+          <div className="cards">
+            {d.rounds.map((r) => (
+              <RoundCard key={r.id} r={r} />
+            ))}
+          </div>
+          <p className="muted">
+            {t(
+              'The remaining amount is the maximum per investment. Only verified payments count toward funding.',
+              'शेष राशि ही अधिकतम निवेश है। केवल सत्यापित भुगतान फ़ंडिंग में जुड़ते हैं।',
+            )}
+          </p>
+          <Payments />
+        </>
+      )
+    case 'investments':
+      return (
+        <>
+          <div className="actions">
+            {[t('All', 'सभी'), t('Active', 'सक्रिय'), t('Completed', 'पूरे')].map((x, i) => (
+              <button
+                key={x}
+                className={'btn ' + (i === filter ? 'chosen' : '')}
+                onClick={() => setFilter(i)}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+          <InvestmentTable items={d.items.filter((i) => !filter || (filter === 1 ? !i.closed : i.closed))} />
+          <p className="muted">
+            {t(
+              'Open an investment for its certificate, withdrawal options and history.',
+              'प्रमाणपत्र, निकासी और इतिहास के लिए निवेश खोलें।',
+            )}
+          </p>
+        </>
+      )
+    case 'transactions':
+      return (
+        <section className="card">
+          <Transactions events={d.events} />
+        </section>
+      )
+    case 'withdrawals':
+      return <Withdrawals />
+    case 'calculator':
+      return <Calculator />
+    case 'profile':
+      return <Profile />
+    case 'admin':
+      return <Admin />
+    case 'reports':
+      return <Reports />
+    case 'users':
+      return (
+        <section className="card">
+          {d.users.map((p) => (
+            <div key={p.id} className="between record">
+              <div>
+                <b>
+                  {p.id} · {p.name}
+                </b>
+                <small>
+                  {p.nominee
+                    ? [p.nominee.name, p.nominee.relationship, p.nominee.mobile].join(' · ')
+                    : t('No nominee', 'नॉमिनी नहीं')}
+                </small>
+              </div>
+              <div className="actions">
+                <button className="btn" onClick={() => open('history', p)}>
+                  {t('History', 'इतिहास')}
+                </button>
+                <button
+                  disabled={busy || p.verified}
+                  className="btn"
+                  onClick={() => run({ type: 'verify', user: p.id })}
+                >
+                  {p.verified ? t('Reviewed', 'जाँच पूरी') : t('Simulate verification', 'डेमो सत्यापन')}
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )
+    case 'payments':
+      return <Payments />
+    default:
+      return <Support policy={page === 'policies'} />
+  }
+}

@@ -1,0 +1,89 @@
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
+import { seed, change, view } from './ledger.js'
+import { calculator, check, illustration } from './finance.js'
+
+function processAction(s, a, uid, allowed, cloud) {
+  const admin = a.admin === true
+  check(!admin || allowed, 'denied')
+  let owner = 'SK-101'
+  if (cloud) {
+    s.accounts ||= {}
+    if (!Object.hasOwn(s.accounts, uid)) {
+      const id = 'SK-' + (101 + s.users.length)
+      s.accounts[uid] = id
+      s.users.push({ name: 'Demo Investor', id, nominee: null, verified: false })
+      s.revision++
+    }
+    owner = s.accounts[uid]
+  }
+  if (a.type !== 'load') change(s, a, owner, admin)
+  return { ...view(s, owner, admin), canAdmin: allowed, admin }
+}
+async function firebase(projectId, req, a) {
+  const { initializeApp, getApps } = await import('firebase-admin/app')
+  const { getAuth } = await import('firebase-admin/auth')
+  const { getFirestore } = await import('firebase-admin/firestore')
+  const app = getApps()[0] || initializeApp({ projectId })
+  const token = req.headers.authorization?.split(' ')[1]
+  const auth =
+    token &&
+    (await getAuth(app)
+      .verifyIdToken(token)
+      .catch(() => null))
+  check(auth?.phone_number, 'login')
+  const db = getFirestore(app)
+  const ref = db.collection('growthDemo').doc('ledger-v1')
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    const state = snap.exists ? snap.data() : seed()
+    const rev = state.revision
+    const result = processAction(state, a, auth.uid, auth.admin === true, true)
+    if (rev !== state.revision || !snap.exists) tx.set(ref, state)
+    return result
+  })
+}
+// A private sample dataset for each localhost browser. No external payments.
+function local(req, res, a) {
+  const key = req.headers.cookie?.match(/(?:^|; )sk_test=([a-f0-9-]{36})(?:;|$)/)?.[1] || randomUUID()
+  res.setHeader('Set-Cookie', 'sk_test=' + key + '; Path=/api; HttpOnly; SameSite=Strict; Max-Age=2592000')
+  const file = '.demo/' + key + '.json'
+  mkdirSync('.demo', { recursive: true })
+  const s = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : seed()
+  const result = processAction(s, a, key, true, false)
+  if (a.type !== 'load' || !existsSync(file)) {
+    writeFileSync(file + '.tmp', JSON.stringify(s))
+    renameSync(file + '.tmp', file)
+  }
+  return result
+}
+export function api(env) {
+  return async (req, res, next) => {
+    if (req.url !== '/api/demo') return next()
+    res.setHeader('Content-Type', 'application/json')
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      check(['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress), 'denied')
+      check(req.method === 'POST' && req.headers['content-type'] === 'application/json', 'denied')
+      check(!req.headers.origin || req.headers.origin === 'http://' + req.headers.host, 'denied')
+      let raw = ''
+      for await (const part of req) {
+        raw += part
+        check(raw.length <= 8192)
+      }
+      const a = JSON.parse(raw)
+      const result =
+        a.type === 'illustration'
+          ? illustration(a)
+          : a.type === 'calculate'
+            ? calculator(a)
+            : env.VITE_FIREBASE_DEMO === 'true'
+              ? await firebase(env.VITE_FIREBASE_PROJECT_ID, req, a)
+              : local(req, res, a)
+      res.end(JSON.stringify(result))
+    } catch (err) {
+      res.statusCode = 400
+      res.end(JSON.stringify({ error: /^[a-z]+$/.test(err.message) ? err.message : 'invalid' }))
+    }
+  }
+}

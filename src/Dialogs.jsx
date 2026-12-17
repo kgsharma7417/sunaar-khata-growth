@@ -1,0 +1,412 @@
+import { useState } from 'react'
+import { ChevronRight, Printer } from 'lucide-react'
+import { Modal, Row, Tag, Demo, Empty, Method, Transactions, money, date, useUI } from './ui'
+import { InvestmentTable } from './Dashboard'
+
+function Investment({ i, certificate }) {
+  const { t, d, admin, hi, tr, open } = useUI()
+  const current = d.users?.find((u) => u.id === i.owner) || d.profile
+  return (
+    <div className="stack">
+      {certificate && (
+        <>
+          <h2 className="gold">Sunaar Khata · {t('Draft certificate', 'प्रस्तावित प्रमाणपत्र')}</h2>
+          <p>
+            {t('DEMO · No payment guarantee or proof of funds.', 'डेमो · भुगतान की गारंटी या धन का प्रमाण नहीं।')}
+          </p>
+        </>
+      )}
+      <div className="compact">
+        <Row label={t('Investor', 'निवेशक')}>
+          {i.name} · {i.owner}
+        </Row>
+        <Row label={t('Investment / round', 'निवेश / राउंड')}>
+          {i.id} · {i.round}
+        </Row>
+        <Row label={t('Status', 'स्थिति')}>
+          <Tag value={i.status} />
+        </Row>
+        <Row label={t('Principal', 'मूलधन')}>{money(i.amount, true)}</Row>
+        <Row label={t('Received', 'प्राप्ति')}>{date(i.date, hi)}</Row>
+        <Row label={t('Maturity', 'परिपक्वता')}>{date(i.maturity, hi)}</Row>
+        <Row label={t('Annual simple interest', 'वार्षिक साधारण ब्याज')}>{i.rate}%</Row>
+        <Row label={t('Early withdrawal', 'समय से पहले निकासी')}>
+          {t('0% before 1 month, then 7% p.a.', 'एक महीने से पहले 0%, फिर 7% वार्षिक')}
+        </Row>
+        <Row label={t('Expected at maturity', 'अनुमानित परिपक्वता')}>{money(i.expected, true)}</Row>
+        <Row
+          label={
+            i.closed ? t('Interest paid', 'भुगतान किया गया ब्याज') : t('Estimated interest', 'अनुमानित ब्याज')
+          }
+        >
+          {money(i.paid ?? i.interest, true)}
+        </Row>
+        {!!i.reinvested && (
+          <Row label={t('Interest renewed', 'ब्याज का नवीनीकरण')}>{money(i.reinvested, true)}</Row>
+        )}
+        <Row label={tr(i.method)}>{i.ref}</Row>
+        <Row label={t('Nominee', 'नॉमिनी')}>{(certificate ? i.nominee : current.nominee)?.name || '—'}</Row>
+        {certificate && (
+          <>
+            <Row label={t('Verification ID', 'सत्यापन आईडी')}>{i.verification}</Row>
+            <Row label={t('Terms', 'शर्तें')}>SK-DEMO-2027 · v1</Row>
+          </>
+        )}
+      </div>
+      {certificate ? (
+        <Print />
+      ) : (
+        <>
+          <div className="actions">
+            {!i.closed && !i.request && (
+              <button className="btn primary" onClick={() => open(admin ? 'settle' : 'withdraw', i)}>
+                {admin
+                  ? t('Shop settlement', 'दुकान से निपटान')
+                  : i.status === 'Matured'
+                    ? t('Withdraw or renew', 'निकासी या नवीनीकरण')
+                    : t('Full withdrawal', 'पूरी निकासी')}
+              </button>
+            )}
+            <button className="btn" onClick={() => open('certificate', i)}>
+              {t('Certificate', 'प्रमाणपत्र')}
+            </button>
+          </div>
+          {i.request && (
+            <a className="textLink" href={admin ? '#admin-withdrawals' : '#withdrawals'}>
+              {i.request} <ChevronRight size={16} />
+            </a>
+          )}
+          <Transactions events={d.events.filter((e) => e.investment === i.id)} />
+        </>
+      )}
+    </div>
+  )
+}
+function Print() {
+  const { t } = useUI()
+  return (
+    <div className="actions">
+      <button className="btn primary" onClick={() => window.print()}>
+        <Printer size={16} />
+        {t('Print / Save as PDF', 'प्रिंट / PDF में सेव करें')}
+      </button>
+    </div>
+  )
+}
+export default function Dialogs({ type, item: i, extra }) {
+  const { d, t, tr, hi, close, open, run, error, busy, admin } = useUI()
+  const [kind, choose] = useState('Full')
+  const titles = {
+    choose: t('Select an investment', 'निवेश चुनें'),
+    item: i?.id,
+    certificate: i?.id,
+    alerts: t('Notifications', 'सूचनाएँ'),
+    submit: t('Simulate investment', 'डेमो निवेश'),
+    withdraw: t('Withdrawal request', 'निकासी अनुरोध'),
+    settle: t('Shop settlement', 'दुकान द्वारा निपटान'),
+    roundState: t('Change round status', 'राउंड की स्थिति बदलें'),
+    round: t('Create funding round', 'फ़ंडिंग राउंड बनाएँ'),
+    review: t('Review request', 'अनुरोध जाँचें'),
+    payment: t('Payment review', 'भुगतान जाँच'),
+    receipt: t('Transaction receipt', 'लेनदेन रसीद'),
+    clock: t('Advance demo date', 'डेमो तारीख आगे बढ़ाएँ'),
+    reserve: t('Record available reserve', 'उपलब्ध रिज़र्व दर्ज करें'),
+    history: i?.name,
+  }
+  let body,
+    action = null,
+    blocked = false
+  const ref = (
+    <label>
+      {t('Unique simulated reference', 'अलग डेमो संदर्भ')}
+      <input required name="ref" pattern="[A-Za-z0-9_\-]{4,45}" placeholder="DEMO-1001" />
+    </label>
+  )
+  const amount = (
+    <label>
+      {t('Amount (₹)', 'राशि (₹)')}
+      <input
+        required
+        type="number"
+        name="amount"
+        step=".01"
+        min={type === 'reserve' ? 0 : 2000}
+        max={i?.remaining / 100 || undefined}
+        placeholder="2000"
+      />
+    </label>
+  )
+  const day = (name, label) => (
+    <label>
+      {label}
+      <input required type="date" min={d.date} max="2099-12-31" defaultValue={d.date} name={name} />
+    </label>
+  )
+  switch (type) {
+    case 'history':
+      body = (
+        <>
+          <InvestmentTable items={d.items.filter((x) => x.owner === i.id)} />
+          <Transactions events={d.events.filter((x) => x.owner === i.id)} />
+        </>
+      )
+      break
+    case 'alerts':
+      body = (
+        <div className="stack">
+          {d.rounds
+            .filter((r) => r.status === 'Open')
+            .map((r) => (
+              <a key={r.id} href={admin ? '#admin-rounds' : '#rounds'}>
+                <Row label={r.id}>
+                  {t('Open', 'खुला')} · {money(r.remaining)}
+                </Row>
+              </a>
+            ))}
+          {d.payments.slice(0, 4).map((p) => (
+            <Row key={p.id} label={p.id}>
+              <Tag value={p.status} />
+            </Row>
+          ))}
+          {d.requests.slice(0, 4).map((w) => (
+            <Row key={w.id} label={w.id}>
+              <Tag value={w.status} />
+            </Row>
+          ))}
+          <Transactions events={d.events.slice(0, 3)} />
+        </div>
+      )
+      break
+    case 'choose': {
+      const items = d.items.filter((i) => !i.closed && !i.request)
+      body = (
+        <div className="stack">
+          <p>
+            {t(
+              'Choose one entire investment. Other investments stay unchanged.',
+              'एक पूरा निवेश चुनें। बाकी निवेश चालू रहेंगे।',
+            )}
+          </p>
+          {!items.length && <Empty />}
+          {items.map((x) => (
+            <button key={x.id} className="btn between" onClick={() => open('withdraw', x)}>
+              <span>{x.id}</span>
+              {money(x.amount, true)}
+              <ChevronRight size={16} />
+            </button>
+          ))}
+        </div>
+      )
+      break
+    }
+    case 'item':
+    case 'certificate':
+      body = <Investment i={i} certificate={type === 'certificate'} />
+      break
+    case 'receipt':
+      body = (
+        <div className="stack">
+          <h2 className="gold">Sunaar Khata · DEMO</h2>
+          <div>
+            <Row label={i.id}>{date(i.date, hi)}</Row>
+            <Row label={i.owner}>{i.investment}</Row>
+            <Row label={tr(i.type)}>{money(i.amount, true)}</Row>
+            <Row label={tr(i.method)}>{i.ref}</Row>
+          </div>
+          <Demo />
+          <Print />
+        </div>
+      )
+      break
+    case 'round':
+      action = { type }
+      body = (
+        <>
+          {amount}
+          {day('start', t('Opening date', 'शुरुआत'))}
+          {day('end', t('Closing date', 'अंत'))}
+        </>
+      )
+      break
+    case 'roundState':
+      action = { type: 'state', round: i.id, state: extra }
+      body = <Row label={i.id}>{tr(extra)}</Row>
+      break
+    case 'clock':
+      action = { type }
+      body = (
+        <>
+          <p>
+            {t(
+              'Choose a later date to test maturities. This demo clock only moves forward.',
+              'परिपक्वता जाँचने के लिए आगे की तारीख चुनें। यह घड़ी केवल आगे बढ़ती है।',
+            )}
+          </p>
+          {day('date', t('New date', 'नई तारीख'))}
+        </>
+      )
+      break
+    case 'reserve':
+      action = { type }
+      body = (
+        <>
+          <Row label={t('Current balance', 'वर्तमान शेष')}>{money(d.reserves[0].amount, true)}</Row>
+          {amount}
+        </>
+      )
+      break
+    case 'payment':
+    case 'review':
+      action = { type, id: i.id, state: extra }
+      body = (
+        <>
+          <div>
+            <Row label={i.id}>{tr(extra)}</Row>
+            <Row label={i.owner}>{i.investment || i.round}</Row>
+            <Row label={tr(i.method)}>
+              {money(i.kind === 'Principal' ? i.interest : (i.amount ?? i.total), true)}
+            </Row>
+            {i.ref && <Row label={t('Reference', 'संदर्भ')}>{i.ref}</Row>}
+            {i.kind && <Row label={t('Instruction', 'निर्देश')}>{tr(i.kind)}</Row>}
+          </div>
+          {extra === 'Completed' && i.kind !== 'Total' && ref}
+        </>
+      )
+      break
+    case 'submit':
+      action = { type, round: i.id }
+      body = (
+        <>
+          <Row label={i.id}>₹2,000 – {money(i.remaining, true)}</Row>
+          {amount}
+          <Method />
+          {ref}
+          <p>
+            {t(
+              '12% annual simple interest at 12 months. The round limit is checked again at approval.',
+              '12 महीने पर 12% वार्षिक साधारण ब्याज। पुष्टि पर सीमा फिर जाँची जाएगी।',
+            )}
+          </p>
+          <label>
+            <input type="checkbox" required />
+            {t(
+              'I understand this is a simulation and principal is at risk.',
+              'मैं समझता हूँ कि यह डेमो है और मूलधन पर जोखिम है।',
+            )}
+          </label>
+        </>
+      )
+      break
+    case 'settle':
+    case 'withdraw': {
+      const shop = type === 'settle'
+      const q = shop ? i.settlement : i.quote
+      action = { type, investment: i.id, kind }
+      const options = d.rounds.filter(
+        (r) => r.status === 'Open' && r.remaining >= (kind === 'Principal' ? i.amount : q.total),
+      )
+      blocked = q.rate === null || (kind !== 'Full' && !options.length)
+      body = (
+        <>
+          <div className="compact">
+            <Row label={i.id}>{date(d.date, hi)}</Row>
+            <Row label={t('Principal', 'मूलधन')}>{money(i.amount, true)}</Row>
+            <Row label={t('Days held', 'दिन')}>{q.days}</Row>
+            {q.rate === null ? (
+              <p>
+                {t(
+                  'Shop settlement before one month is undecided.',
+                  'एक महीने से पहले दुकान के निपटान का नियम तय नहीं है।',
+                )}
+              </p>
+            ) : (
+              <>
+                <Row label={t('Estimated interest', 'अनुमानित ब्याज') + ' · ' + q.rate + '%'}>
+                  {money(q.interest, true)}
+                </Row>
+                <Row label={t('Estimated total', 'अनुमानित कुल')}>
+                  <span className="gold">{money(q.total, true)}</span>
+                </Row>
+              </>
+            )}
+          </div>
+          {i.status === 'Matured' && !shop && (
+            <label>
+              {t('Maturity instruction', 'परिपक्वता निर्देश')}
+              <select value={kind} onChange={(e) => choose(e.target.value)}>
+                <option value="Full">{t('Withdraw in full', 'पूरी निकासी')}</option>
+                <option value="Principal">
+                  {t('Renew principal, receive interest', 'मूलधन का नवीनीकरण, ब्याज की निकासी')}
+                </option>
+                <option value="Total">{t('Renew principal and interest', 'ब्याज सहित नवीनीकरण')}</option>
+              </select>
+            </label>
+          )}
+          {kind !== 'Full' &&
+            (options.length ? (
+              <>
+                <label>
+                  {t('Renewal round', 'नवीनीकरण राउंड')}
+                  <select name="round">
+                    {options.map((r) => (
+                      <option value={r.id} key={r.id}>
+                        {r.id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <input type="checkbox" required />
+                  {t(
+                    'I consent to a new 12-month demo investment at 12% p.a.',
+                    'मैं 12% वार्षिक पर 12 महीने के नए डेमो निवेश के लिए सहमत हूँ।',
+                  )}
+                </label>
+              </>
+            ) : (
+              <p>{t('No eligible open round.', 'पर्याप्त सीमा वाला राउंड उपलब्ध नहीं है।')}</p>
+            ))}
+          {kind !== 'Total' ? <Method /> : <input type="hidden" name="method" value="UPI" />}
+          <p>
+            {t(
+              'Interest stops today. Estimated processing time is 2–7 days. No partial withdrawal.',
+              'ब्याज आज तक है। प्रस्तावित प्रक्रिया 2–7 दिन। आंशिक निकासी नहीं।',
+            )}
+          </p>
+        </>
+      )
+      break
+    }
+  }
+  return (
+    <Modal title={titles[type]} onClose={close}>
+      {action ? (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault()
+            run({ ...action, ...Object.fromEntries(new FormData(e.currentTarget)) })
+          }}
+        >
+          <Demo />
+          {body}
+          {error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
+          <div className="actions">
+            <button className="btn primary" disabled={blocked || busy}>
+              {t('Confirm simulation', 'डेमो की पुष्टि करें')}
+            </button>
+            <button type="button" className="btn" onClick={close}>
+              {t('Cancel', 'रद्द करें')}
+            </button>
+          </div>
+        </form>
+      ) : (
+        body
+      )}
+    </Modal>
+  )
+}

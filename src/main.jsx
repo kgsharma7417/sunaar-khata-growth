@@ -1,0 +1,361 @@
+import { useState, useEffect, useRef } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  LayoutDashboard,
+  Wallet,
+  Layers,
+  ArrowDownToLine,
+  ArrowLeftRight,
+  Calculator,
+  UserRound,
+  CircleHelp,
+  Bell,
+  Globe2,
+  ChevronDown,
+  Menu,
+  X,
+  FlaskConical,
+  ShieldCheck,
+  ArrowUpRight,
+  Users,
+  ChartNoAxesCombined,
+  ClipboardCheck,
+  ChevronRight,
+  MessageCircle,
+  FileText,
+} from 'lucide-react'
+import '@fontsource-variable/manrope'
+import './style.css'
+import { api, cloud, sendCode, watchAuth, logout } from './services'
+import { UI, words } from './ui'
+import Dashboard from './Dashboard'
+import Pages from './Pages'
+import Dialogs from './Dialogs'
+
+const investor = [
+  ['dashboard', LayoutDashboard, 'Dashboard', 'डैशबोर्ड'],
+  ['investments', Wallet, 'My Investments', 'मेरे निवेश'],
+  ['rounds', Layers, 'Funding Rounds', 'फ़ंडिंग राउंड'],
+  ['withdrawals', ArrowDownToLine, 'Withdrawals', 'निकासी'],
+  ['transactions', ArrowLeftRight, 'Transactions', 'लेनदेन'],
+  ['calculator', Calculator, 'Calculator', 'कैलकुलेटर'],
+  ['profile', UserRound, 'Profile & Nominee', 'प्रोफ़ाइल और नॉमिनी'],
+  ['support', CircleHelp, 'Help & Support', 'सहायता'],
+  ['policies', FileText, 'Policies & Risks', 'नीतियाँ और जोखिम'],
+]
+const management = [
+  ['admin', LayoutDashboard, 'Admin overview', 'प्रशासक डैशबोर्ड'],
+  ['admin-rounds', Layers, 'Funding Rounds', 'फ़ंडिंग राउंड'],
+  ['admin-payments', ClipboardCheck, 'Payments', 'भुगतान'],
+  ['admin-withdrawals', ArrowDownToLine, 'Withdrawals', 'निकासी'],
+  ['admin-investments', Wallet, 'Investments', 'निवेश'],
+  ['admin-users', Users, 'Investors', 'निवेशक'],
+  ['admin-transactions', ArrowLeftRight, 'Transactions', 'लेनदेन'],
+  ['admin-reports', ChartNoAxesCombined, 'Reports & Audit', 'रिपोर्ट और ऑडिट'],
+]
+const community = import.meta.env.VITE_COMMUNITY_URL
+const errors = {
+  limit: [
+    'Enter at least ₹2,000 and stay within the available limit.',
+    'न्यूनतम ₹2,000 और शेष सीमा के अंदर राशि भरें।',
+  ],
+  duplicate: ['Reference already recorded.', 'यह संदर्भ पहले ही दर्ज है।'],
+  reference: [
+    'Use 4–45 letters, numbers, underscores or hyphens.',
+    '4–45 अक्षर, अंक, अंडरस्कोर या हाइफ़न इस्तेमाल करें।',
+  ],
+  stale: ['Records changed. Refresh and try again.', 'रिकॉर्ड बदले हैं। पेज फिर से खोलें।'],
+  reserve: ['Insufficient demo reserve.', 'डेमो रिज़र्व अपर्याप्त है।'],
+  unavailable: ['This round is unavailable.', 'यह राउंड उपलब्ध नहीं है।'],
+  undecided: ['This rule is still under review.', 'इस नियम पर निर्णय बाकी है।'],
+  denied: ['Admin access required.', 'प्रशासक की अनुमति आवश्यक है।'],
+  mobile: ['Use a 10-digit test mobile number.', '10 अंकों का टेस्ट मोबाइल नंबर इस्तेमाल करें।'],
+  amount: ['Enter a positive amount with up to two decimals.', 'दो दशमलव तक सही राशि भरें।'],
+}
+const route = () => location.hash.slice(1) || 'dashboard'
+function App() {
+  const [hi, language] = useState(localStorage.getItem('lang') === 'hi')
+  const t = (en, h) => (hi ? h : en)
+  const tr = (v) => (hi ? words[v] || v : v)
+  const [page, navigate] = useState(route)
+  const admin = page.startsWith('admin')
+  const [d, setData] = useState(null)
+  const [menu, toggle] = useState(false)
+  const [dialog, show] = useState(null)
+  const [error, warn] = useState('')
+  const [busy, lock] = useState(false)
+  const [hidden, setHidden] = useState(false)
+  const [session, login] = useState(null)
+  const [code, challenge] = useState(null)
+  const [notice, flash] = useState(false)
+  const [seen, mark] = useState(Number(localStorage.getItem('seen') ?? -1))
+  const [popover, drop] = useState('')
+  const seq = useRef(0)
+  const nav = admin ? management : investor
+  const current = nav.find((n) => n[0] === page) || nav[0]
+  const close = () => {
+    show(null)
+    warn('')
+  }
+  const open = (type, item, extra) => {
+    warn('')
+    drop('')
+    show({ type, item, extra })
+    if (type === 'alerts') {
+      mark(d.revision)
+      localStorage.setItem('seen', d.revision)
+    }
+  }
+  const fail = (e) =>
+    warn(t(...(errors[e.message] || ['Check the details and try again.', 'जानकारी जाँच कर फिर कोशिश करें।'])))
+  async function run(action) {
+    const n = ++seq.current
+    warn('')
+    lock(true)
+    try {
+      const result = await api({ admin, revision: d?.revision, ...action })
+      if (n !== seq.current) return
+      setData(result)
+      if (action.type !== 'load') {
+        close()
+        flash(true)
+        setTimeout(() => flash(false), 2500)
+      }
+    } catch (e) {
+      if (n !== seq.current) return
+      if (e.message === 'denied' && admin) {
+        location.hash = 'dashboard'
+        return
+      }
+      fail(e)
+    } finally {
+      if (n === seq.current) lock(false)
+    }
+  }
+  useEffect(() => {
+    watchAuth((x) => {
+      login(x || false)
+      if (!x) {
+        setData(null)
+        challenge(null)
+        close()
+      }
+    }).catch(() => warn('Firebase configuration error'))
+    const move = () => {
+      navigate(route())
+      close()
+      toggle(false)
+      drop('')
+      window.scrollTo(0, 0)
+    }
+    const esc = (e) => {
+      if (e.key === 'Escape') {
+        toggle(false)
+        drop('')
+      }
+    }
+    window.addEventListener('hashchange', move)
+    window.addEventListener('keydown', esc)
+    return () => {
+      window.removeEventListener('hashchange', move)
+      window.removeEventListener('keydown', esc)
+    }
+  }, [])
+  useEffect(() => {
+    if (session) run({ type: 'load' })
+  }, [session, page])
+  useEffect(() => {
+    document.documentElement.lang = hi ? 'hi' : 'en'
+    localStorage.setItem('lang', hi ? 'hi' : 'en')
+  }, [hi])
+  const changeLang = () => {
+    language(!hi)
+    drop('')
+  }
+  if (session === false)
+    return (
+      <div className="center">
+        <form
+          className="card login stack"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            lock(true)
+            warn('')
+            const v = new FormData(e.currentTarget).get('value')
+            try {
+              if (code) await code.confirm(v)
+              else challenge(await sendCode(v))
+            } catch {
+              warn(t('Check the Firebase test number or code.', 'टेस्ट नंबर या कोड जाँचें।'))
+            } finally {
+              lock(false)
+            }
+          }}
+        >
+          <img src="/mark.svg" width="46" />
+          <h2>Sunaar Khata · {t('Test login', 'टेस्ट लॉगिन')}</h2>
+          <p>{t('Use only a fictional Firebase test number.', 'सिर्फ़ Firebase टेस्ट नंबर का उपयोग करें।')}</p>
+          <label>
+            {code ? 'OTP' : t('Test mobile (+91)', 'टेस्ट मोबाइल (+91)')}
+            <input
+              key={!!code}
+              name="value"
+              inputMode="numeric"
+              required
+              pattern={code ? '[0-9]{6}' : '[6-9][0-9]{9}'}
+            />
+          </label>
+          <div id="captcha" />
+          <button disabled={busy} className="btn primary">
+            {code ? t('Verify', 'पुष्टि करें') : t('Get OTP', 'OTP लें')}
+          </button>
+          <button className="plain" type="button" onClick={changeLang}>
+            {hi ? 'English' : 'हिन्दी'}
+          </button>
+          <span className="error">{error}</span>
+        </form>
+      </div>
+    )
+  if (!d || d.admin !== admin)
+    return (
+      <div className="center">
+        <img src="/mark.svg" width="52" />
+        {error || 'Sunaar Khata'}
+        {error && (
+          <a href="#dashboard" onClick={() => location.reload()}>
+            Reload
+          </a>
+        )}
+      </div>
+    )
+  const name = admin ? t('Demo Admin', 'डेमो प्रशासक') : d.profile.name
+  const context = { d, t, tr, hi, hidden, setHidden, admin, run, open, close, busy, error, community }
+  return (
+    <UI.Provider value={context}>
+      <div className="shell" onClick={() => popover && drop('')}>
+        {menu && <div className="shade" onClick={() => toggle(false)} />}
+        <aside className={menu ? 'shown' : ''}>
+          <a href={admin ? '#admin' : '#dashboard'} className="brand" onClick={() => toggle(false)}>
+            <img src="/mark.svg" alt="" />
+            <div>
+              Sunaar Khata<small>{admin ? 'ADMIN PORTAL' : 'GROWTH COMMUNITY'}</small>
+            </div>
+          </a>
+          <button className="icon mobile close" onClick={() => toggle(false)} aria-label="Close">
+            <X />
+          </button>
+          <nav>
+            <div className="navGroup">{admin ? t('MANAGEMENT', 'प्रबंधन') : t('MAIN MENU', 'मुख्य मेन्यू')}</div>
+            {nav.map(([key, Icon, en, h], idx) => (
+              <div key={key}>
+                {idx === 6 && (
+                  <div className="navGroup separated">
+                    {admin ? t('RECORDS', 'रिकॉर्ड') : t('ACCOUNT', 'खाता')}
+                  </div>
+                )}
+                <a
+                  href={'#' + key}
+                  className={'navItem ' + (current[0] === key ? 'selected' : '')}
+                  onClick={() => toggle(false)}
+                >
+                  <Icon size={19} />
+                  {t(en, h)}
+                  {key === 'rounds' && d.rounds.some((r) => r.status === 'Open') && <i className="live" />}
+                </a>
+              </div>
+            ))}
+          </nav>
+          <div className="sideBottom">
+            {!admin && community && (
+              <a href={community} className="whatsapp" target="_blank" rel="noreferrer">
+                <MessageCircle size={19} />
+                {t('Growth Community', 'ग्रोथ कम्युनिटी')}
+                <ArrowUpRight size={15} />
+              </a>
+            )}
+            {d.canAdmin && (
+              <a className="navItem switch" href={admin ? '#dashboard' : '#admin'}>
+                <ShieldCheck size={19} />
+                {admin ? t('Investor Portal', 'निवेशक पोर्टल') : t('Admin Panel', 'एडमिन पैनल')}
+                <ChevronRight size={16} />
+              </a>
+            )}
+          </div>
+        </aside>
+        <div className="workspace">
+          <header>
+            <button className="icon mobile" onClick={() => toggle(true)} aria-label="Menu">
+              <Menu />
+            </button>
+            <h2>{t(current[2], current[3])}</h2>
+            <span className="demo">
+              <FlaskConical size={14} />
+              {t('Demo mode', 'डेमो मोड')}
+            </span>
+            <div className="tools">
+              <button className="lang" onClick={changeLang} aria-label="Switch language">
+                <Globe2 size={17} />
+                <span>{hi ? 'हिन्दी' : 'English'}</span>
+                <ChevronDown size={14} />
+              </button>
+              <button aria-label="Notifications" className="icon bell" onClick={() => open('alerts')}>
+                <Bell size={21} />
+                {seen !== d.revision && <i />}
+              </button>
+              <button
+                className="person"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  drop(popover ? '' : 'profile')
+                }}
+              >
+                <b>
+                  {name
+                    .split(' ')
+                    .slice(0, 2)
+                    .map((s) => s[0])
+                    .join('')
+                    .toUpperCase()}
+                </b>
+                <span>{name}</span>
+                <ChevronDown size={15} />
+              </button>
+              {popover && (
+                <div className="dropdown card">
+                  <a href={admin ? '#admin' : '#profile'}>
+                    {name} · {admin ? 'Admin' : d.profile.id}
+                  </a>
+                  {d.canAdmin && (
+                    <a href={admin ? '#dashboard' : '#admin'}>
+                      {admin ? t('Investor Portal', 'निवेशक पोर्टल') : t('Admin Panel', 'एडमिन पैनल')}
+                    </a>
+                  )}
+                  <button onClick={changeLang}>{hi ? 'English' : 'हिन्दी'}</button>
+                  {cloud && <button onClick={logout}>{t('Log out', 'लॉग आउट')}</button>}
+                </div>
+              )}
+            </div>
+          </header>
+          <main key={page}>
+            {error && !dialog && <div className="error">{error}</div>}
+            {current[0] === 'dashboard' ? <Dashboard /> : <Pages page={current[0].replace('admin-', '')} />}
+            <footer>
+              {t(
+                'Demo only. Returns are estimates. Payments may be delayed and principal may be lost.',
+                'केवल डेमो। ब्याज अनुमानित है। भुगतान में देरी और मूलधन का नुकसान संभव है।',
+              )}{' '}
+              <a href="#policies">{t('Risk disclosures', 'जोखिम पढ़ें')}</a>
+            </footer>
+          </main>
+        </div>
+        {dialog && <Dialogs key={dialog.type} {...dialog} />}
+        {notice && (
+          <div role="status" className="toast">
+            {t('Demo record saved', 'डेमो रिकॉर्ड सेव हुआ')}
+          </div>
+        )}
+      </div>
+    </UI.Provider>
+  )
+}
+createRoot(document.getElementById('root')).render(<App />)

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env*
+!.env.example
+.demo/
+*.log
+*serviceAccount*.json
+*firebase-adminsdk*.json
+PROJECT_CONTEXT.md
+.vercel/

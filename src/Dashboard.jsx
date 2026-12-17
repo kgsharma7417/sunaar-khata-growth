@@ -1,0 +1,354 @@
+import { useState } from 'react'
+import {
+  Eye,
+  EyeOff,
+  ArrowUpRight,
+  ArrowRight,
+  CalendarDays,
+  ChevronDown,
+  TrendingUp,
+  ArrowDownToLine,
+  ChevronRight,
+} from 'lucide-react'
+import { useUI, Link, Tag, Transactions, money, date, Empty, Stats } from './ui'
+import { artwork } from './services'
+
+function Portfolio() {
+  const {
+    d: { summary: s },
+    t,
+    hidden,
+    setHidden,
+    open,
+  } = useUI()
+  const EyeIcon = hidden ? EyeOff : Eye
+  return (
+    <section className="portfolio card">
+      <img
+        src={artwork}
+        onError={(e) => {
+          e.currentTarget.onerror = null
+          if (!e.currentTarget.src.endsWith('/coins.png')) e.currentTarget.src = '/coins.png'
+        }}
+        alt=""
+      />
+      <div className="portfolioInner">
+        <div className="totalLabel">
+          {t('Total invested', 'कुल निवेश')}{' '}
+          <button
+            className="icon"
+            onClick={() => setHidden(!hidden)}
+            aria-label={t('Toggle amounts', 'राशि छिपाएँ या दिखाएँ')}
+          >
+            <EyeIcon size={18} />
+          </button>
+        </div>
+        <h1>{hidden ? '₹ ••••••' : money(s.amount, !!(s.amount % 100))}</h1>
+        <div className="heroStats">
+          <div>
+            <span>{t('Est. accrued interest', 'अनुमानित ब्याज')}</span>
+            <strong className="green">
+              {!hidden && <TrendingUp size={18} />}
+              {hidden ? '••••' : money(s.interest)}
+            </strong>
+          </div>
+          <div>
+            <span>{t('Expected maturity', 'अपेक्षित परिपक्वता')}</span>
+            <strong>{hidden ? '••••' : money(s.expected)}</strong>
+          </div>
+        </div>
+        <div className="actions">
+          <a className="btn primary" href="#investments">
+            {t('My investments', 'मेरे निवेश')}
+            <ArrowUpRight size={17} />
+          </a>
+          <button className="btn" onClick={() => open('choose')}>
+            <ArrowDownToLine size={16} />
+            {t('Withdraw', 'निकासी')}
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+export function RoundCard({ r, compact = false }) {
+  const { t, hi, open, admin } = useUI()
+  const pct = Math.min(100, Math.floor((r.confirmed * 100) / r.target))
+  return (
+    <section className="card funding">
+      <div className="between">
+        <h2>{compact ? t('Funding round', 'फ़ंडिंग राउंड') : r.id}</h2>
+        <Tag value={r.status} />
+      </div>
+      <small>{compact ? r.id : date(r.start, hi) + ' – ' + date(r.end, hi)}</small>
+      <div className="progressLabel between">
+        <div>
+          <strong>{money(r.confirmed, !!(r.confirmed % 100))}</strong>{' '}
+          <span>/ {money(r.target, !!(r.target % 100))}</span>
+        </div>
+        <b>{pct}%</b>
+      </div>
+      <div className="progress">
+        <div style={{ width: pct + '%' }} />
+      </div>
+      <div className="between under">
+        <span>
+          {t('Available', 'उपलब्ध')} <b>{money(r.remaining, !!(r.remaining % 100))}</b>
+        </span>
+        <span>
+          {t('Min.', 'न्यूनतम')} <b>₹2,000</b>
+        </span>
+      </div>
+      {r.status === 'Review' && (
+        <p className="muted">
+          {t('Balance below minimum. Policy pending.', 'शेष राशि न्यूनतम से कम है। निर्णय बाकी है।')}
+        </p>
+      )}
+      {compact ? (
+        <a href="#rounds" className="btn outline">
+          {t('View funding round', 'राउंड की जानकारी')}
+          <ArrowRight size={17} />
+        </a>
+      ) : admin ? (
+        <div className="actions">
+          {!['Closed', 'Funded'].includes(r.status) && (
+            <>
+              <button
+                className="btn"
+                onClick={() => open('roundState', r, r.state === 'Paused' ? 'Open' : 'Paused')}
+              >
+                {r.state === 'Paused' ? t('Resume', 'चालू करें') : t('Pause', 'रोकें')}
+              </button>
+              <button className="btn" onClick={() => open('roundState', r, 'Closed')}>
+                {t('Close round', 'बंद करें')}
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+        <button className="btn primary" disabled={r.status !== 'Open'} onClick={() => open('submit', r)}>
+          {t('Simulate investment', 'डेमो निवेश')}
+          <ArrowRight size={16} />
+        </button>
+      )}
+    </section>
+  )
+}
+
+function Chart() {
+  const { d, t, hi, hidden } = useUI()
+  const [period, setPeriod] = useState(6)
+  const [hover, point] = useState(null)
+  const rows = d.chart.slice(-Math.ceil((d.chart.length * period) / 6))
+  const ticks = period === 6 ? 6 : period === 3 ? 6 : 5
+  const max = Math.max(400, ...rows.map((r) => r.amount))
+  const step =
+    [100000, 250000, 500000, 1000000, 2500000, 5000000, 10000000].find((n) => 6 * n >= max) ||
+    Math.ceil(max / 6)
+  const levels = Math.max(4, Math.ceil(max / step))
+  const x = (i) => (i * 600) / (rows.length - 1),
+    y = (i) => 164 - (rows[i].amount * 164) / (step * levels)
+  const stops = [0]
+  for (let i = 1; i < rows.length; i++)
+    if (rows[i].amount !== rows[i - 1].amount) {
+      const gap = i - stops.at(-1)
+      if (gap > 12) stops.push(i - Math.min(14, Math.round(gap * 0.55)))
+      stops.push(i)
+    }
+  if (stops.at(-1) !== rows.length - 1) stops.push(rows.length - 1)
+  const path = stops.reduce((p, i, k) => {
+    if (!k) return 'M0 ' + y(i)
+    const prev = stops[k - 1],
+      mid = (x(prev) + x(i)) / 2
+    return p + ' C' + mid + ' ' + y(prev) + ' ' + mid + ' ' + y(i) + ' ' + x(i) + ' ' + y(i)
+  }, '')
+  const format = (n) =>
+    n >= 10000000 ? '₹' + Number((n / 10000000).toFixed(2)) + 'L' : n ? '₹' + n / 100000 + 'k' : '₹0'
+  const last = rows.length - 1
+  const current = hover ?? last
+  return (
+    <section className="card chart">
+      <div className="between">
+        <h2>{t('Investment trend', 'निवेश का रुझान')}</h2>
+        <label className="range">
+          <select
+            aria-label="Period"
+            value={period}
+            onChange={(e) => {
+              point(null)
+              setPeriod(+e.target.value)
+            }}
+          >
+            {[6, 3, 1].map((n) => (
+              <option key={n} value={n}>
+                {t('Last ' + n + (n === 1 ? ' month' : ' months'), 'पिछले ' + n + ' महीने')}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} />
+        </label>
+      </div>
+      <div className="legend">
+        <i />
+        {t('Invested amount', 'निवेश राशि')}
+      </div>
+      {hidden ? (
+        <div className="empty">••••••</div>
+      ) : (
+        <div className="plot">
+          {Array.from({ length: levels + 1 }, (_, k) => (
+            <div key={k} className="gridline" style={{ top: 100 - (k * 100) / levels + '%' }}>
+              <span>{format(k * step)}</span>
+            </div>
+          ))}
+          <svg
+            viewBox="0 0 600 164"
+            preserveAspectRatio="none"
+            role="img"
+            aria-label={t('Invested principal over time', 'समय के अनुसार निवेश राशि')}
+          >
+            <defs>
+              <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+                <stop stopColor="#f2bb54" stopOpacity=".35" />
+                <stop offset="1" stopColor="#d6992d" stopOpacity=".015" />
+              </linearGradient>
+            </defs>
+            <path d={path + ' L600 164 H0Z'} fill="url(#gold)" />
+            <path d={path} stroke="#eec267" vectorEffect="non-scaling-stroke" strokeWidth="2.8" fill="none" />
+          </svg>
+          <div className="dot" style={{ left: x(current) / 6 + '%', top: y(current) / 1.64 + '%' }} />
+          <div className="axis">
+            {Array.from({ length: ticks + 1 }, (_, k) => {
+              const row = rows[Math.round((last * k) / ticks)]
+              return (
+                <span key={k}>
+                  {period === 6
+                    ? new Date(row.date).toLocaleDateString(hi ? 'hi-IN' : 'en', {
+                        month: 'short',
+                        timeZone: 'UTC',
+                      })
+                    : date(row.date, hi, false)}
+                </span>
+              )
+            })}
+          </div>
+          <div
+            className="hit"
+            onPointerLeave={() => point(null)}
+            onPointerMove={(e) => {
+              const box = e.currentTarget.getBoundingClientRect()
+              point(Math.min(last, Math.max(0, Math.round(((e.clientX - box.left) / box.width) * last))))
+            }}
+          />
+          {hover != null && (
+            <div className="tip" style={{ left: Math.min(85, Math.max(15, x(current) / 6)) + '%' }}>
+              {date(rows[current].date, hi)} · {money(rows[current].amount)}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function InvestmentTable({ items, home = false }) {
+  const { t, hi, open, admin, hidden } = useUI()
+  return (
+    <section className="card tableCard">
+      {home && (
+        <div className="between">
+          <h2>
+            {t('Active investments', 'सक्रिय निवेश')} <span className="count">{items.length}</span>
+          </h2>
+          <Link to="investments">{t('View all', 'सभी देखें')}</Link>
+        </div>
+      )}
+      {!items.length ? (
+        <Empty />
+      ) : (
+        <div className="tableScroll">
+          <table>
+            <thead>
+              <tr>
+                {[
+                  t('Investment ID', 'निवेश आईडी'),
+                  t('Principal', 'मूलधन'),
+                  t('Est. interest', 'अनुमानित ब्याज'),
+                  t('Maturity date', 'परिपक्वता तिथि'),
+                  t('Status', 'स्थिति'),
+                  '',
+                ].map((x) => (
+                  <th key={x}>{x}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((i) => (
+                <tr key={i.id} onClick={() => open('item', i)}>
+                  <td>
+                    <button className="plain">{i.id}</button>
+                    <small>{admin ? i.name : date(i.date, hi)}</small>
+                  </td>
+                  <td>{hidden && home ? '••••' : money(i.amount, !!(i.amount % 100))}</td>
+                  <td className="green">
+                    {hidden && home ? '••••' : i.closed ? '—' : money(i.interest, true)}
+                  </td>
+                  <td>{date(i.maturity, hi)}</td>
+                  <td>
+                    <Tag value={i.status} />
+                  </td>
+                  <td>
+                    <ChevronRight size={17} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}
+export default function Dashboard() {
+  const { d, t, hi, hidden } = useUI()
+  const s = d.summary
+  return (
+    <>
+      <div className="between welcome">
+        <h1>
+          {t('Welcome back, ', 'स्वागत है, ')}
+          <em>{d.profile.name.split(' ')[0]}</em>
+        </h1>
+        <span>
+          <CalendarDays size={16} />
+          {date(d.date, hi)}
+        </span>
+      </div>
+      <div className="dashboard">
+        <Portfolio />
+        <RoundCard compact r={d.rounds.find((r) => r.status === 'Open') || d.rounds[0]} />
+        <Chart />
+        <section className="card recent">
+          <div className="between">
+            <h2>{t('Recent transactions', 'हाल के लेनदेन')}</h2>
+            <Link to="transactions">{t('View all', 'सभी देखें')}</Link>
+          </div>
+          {hidden ? (
+            <div className="empty">••••••</div>
+          ) : (
+            <Transactions short events={d.events.slice(0, 4)} />
+          )}
+        </section>
+      </div>
+      <InvestmentTable home items={d.items.filter((i) => !i.closed)} />
+      <Stats
+        rows={[
+          [t('Completed investments', 'पूरे हुए निवेश'), s.completed],
+          [t('Interest paid', 'भुगतान किया गया ब्याज'), hidden ? '••••' : money(s.paid, true)],
+          [t('Interest renewed', 'ब्याज का नवीनीकरण'), hidden ? '••••' : money(s.reinvested, true)],
+          [t('Pending withdrawals', 'लंबित निकासी'), s.pending],
+        ]}
+      />
+    </>
+  )
+}

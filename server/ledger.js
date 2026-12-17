@@ -1,0 +1,328 @@
+import { randomUUID } from 'node:crypto'
+import { check, quote, capacity, status, paise, iso, simple, YEAR, MIN, month, days } from './finance.js'
+
+const id = (prefix, n) => 'SK-' + prefix + '-' + String(n).padStart(3, '0')
+const get = (items, key) => items.find((i) => i.id === key)
+const methods = ['UPI', 'Bank transfer', 'Cash']
+const total = (items, field) => items.reduce((n, i) => n + i[field], 0)
+const validDate = (s) =>
+  /^202[7-9]-\d\d-\d\d$|^20[3-9]\d-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s)) && iso(s) === s
+function transaction(s, owner, type, amount, method, date, investment, ref = randomUUID()) {
+  check(!s.events.some((e) => e.ref === ref), 'duplicate')
+  const event = { id: id('TX', s.events.length + 1), owner, type, amount, method, date, investment, ref }
+  s.events.unshift(event)
+  return event
+}
+function issue(s, owner, r, amount, method, date, ref) {
+  capacity(r, amount, date)
+  r.confirmed += amount
+  const key = id('INV', s.items.length + 1)
+  const payment = transaction(
+    s,
+    owner,
+    method === 'Renewal' ? 'Renewal' : 'Investment',
+    amount,
+    method,
+    date,
+    key,
+    ref,
+  )
+  const profile = get(s.users, owner)
+  const item = {
+    id: key,
+    owner,
+    name: profile.name,
+    nominee: profile.nominee,
+    round: r.id,
+    amount,
+    date,
+    maturity: month(date, 12),
+    method,
+    ref: payment.ref,
+    verification: randomUUID(),
+    rate: YEAR,
+  }
+  s.items.unshift(item)
+  return item
+}
+function round(s, target, start, end) {
+  const item = { id: id('FR', s.rounds.length + 1), target, confirmed: 0, start, end, state: 'Open' }
+  s.rounds.unshift(item)
+  return item
+}
+export function seed() {
+  const s = {
+    date: '2027-09-18',
+    users: [
+      { id: 'SK-101', name: 'Aarav Sharma', nominee: null, verified: false },
+      { id: 'SK-102', name: 'Meera Shah', nominee: null, verified: false },
+    ],
+    rounds: [],
+    items: [],
+    requests: [],
+    payments: [],
+    events: [],
+    audit: [],
+    reserves: [],
+    revision: 0,
+  }
+  const first = round(s, 10000000, '2027-01-01', '2027-06-30')
+  const second = round(s, 10000000, '2027-07-01', '2027-08-31')
+  const current = round(s, 20000000, '2027-09-01', '2027-09-30')
+  const add = (r, n, d, m, u = 'SK-101') => issue(s, u, r, n * 100, m, '2027-' + d)
+  add(first, 30000, '03-02', 'Bank transfer')
+  const early = add(first, 10000, '04-07', 'UPI')
+  add(first, 15000, '04-28', 'Cash')
+  add(first, 35000, '06-05', 'UPI')
+  add(first, 10000, '06-26', 'UPI', 'SK-102')
+  add(second, 80000, '07-08', 'Bank transfer', 'SK-102')
+  add(second, 20000, '08-11', 'Bank transfer')
+  const date = '2027-08-24'
+  const q = quote(early, date)
+  const event = transaction(s, early.owner, 'Withdrawal', q.total, 'UPI', date, early.id)
+  early.closed = date
+  early.paid = q.interest
+  s.requests.push({
+    id: 'SK-WD-001',
+    owner: early.owner,
+    investment: early.id,
+    method: 'UPI',
+    status: 'Completed',
+    date,
+    kind: 'Full',
+    ...q,
+    ref: event.ref,
+  })
+  add(current, 125000, '09-02', 'Bank transfer', 'SK-102')
+  add(current, 25000, '09-12', 'UPI')
+  s.reserves.push({ date: s.date, amount: 7500000 })
+  return s
+}
+function pending(s, i) {
+  return s.requests.find((w) => w.investment === i.id && w.status !== 'Completed')
+}
+function reference(s, value) {
+  const ref = String(value ?? '')
+    .trim()
+    .toUpperCase()
+  check(/^[A-Z0-9_-]{4,45}$/.test(ref), 'reference')
+  check(![...s.payments, ...s.events].some((e) => e.ref.toUpperCase() === ref), 'duplicate')
+  return ref
+}
+function text(value) {
+  check(typeof value === 'string' && value.trim().length > 0 && value.length <= 60)
+  return value.trim()
+}
+export const adminActions = ['round', 'state', 'payment', 'review', 'settle', 'reserve', 'clock', 'verify']
+export function change(s, a, user, admin = false) {
+  check(a.revision === s.revision, 'stale')
+  if (adminActions.includes(a.type)) check(admin, 'denied')
+  const r = get(s.rounds, a.round)
+  const i = get(s.items, a.investment)
+  const date = s.date
+  let subject = user
+  switch (a.type) {
+    case 'profile': {
+      const p = get(s.users, user)
+      p.name = text(a.name)
+      if (a.nominee) {
+        check(/^[6-9]\d{9}$/.test(a.mobile), 'mobile')
+        p.nominee = { name: text(a.nominee), mobile: a.mobile, relationship: text(a.relationship) }
+      } else p.nominee = null
+      break
+    }
+    case 'verify':
+      get(s.users, a.user).verified = true
+      subject = a.user
+      break
+    case 'round': {
+      const amount = paise(a.amount)
+      check(amount >= MIN && validDate(a.start) && a.start >= date && validDate(a.end) && a.end >= a.start)
+      subject = round(s, amount, a.start, a.end).id
+      break
+    }
+    case 'state':
+      check(
+        r &&
+          status(r, date) !== 'Closed' &&
+          status(r, date) !== 'Funded' &&
+          ['Paused', 'Closed', 'Open'].includes(a.state),
+      )
+      subject = r.id
+      r.state = a.state
+      break
+    case 'submit': {
+      const amount = paise(a.amount)
+      capacity(r, amount, date)
+      check(methods.includes(a.method))
+      const ref = reference(s, a.ref)
+      subject = id('PAY', s.payments.length + 1)
+      s.payments.unshift({
+        id: subject,
+        owner: user,
+        round: r.id,
+        ref,
+        amount,
+        method: a.method,
+        date,
+        status: 'Pending',
+      })
+      break
+    }
+    case 'payment': {
+      const p = get(s.payments, a.id)
+      check(p?.status === 'Pending' && ['Confirmed', 'Rejected'].includes(a.state))
+      subject = p.id
+      if (a.state === 'Confirmed') {
+        const item = issue(s, p.owner, get(s.rounds, p.round), p.amount, p.method, date, p.ref)
+        p.investment = item.id
+      }
+      p.status = a.state
+      break
+    }
+    case 'withdraw':
+    case 'settle': {
+      const shop = a.type === 'settle'
+      check(i && !i.closed && !pending(s, i) && (shop || i.owner === user) && methods.includes(a.method))
+      const q = quote(i, date, shop ? 'shop' : 'investor')
+      check(q.rate !== null, 'undecided')
+      const kind = shop ? 'Settlement' : a.kind
+      if (!shop && kind !== 'Full') {
+        check(['Principal', 'Total'].includes(kind) && i.maturity <= date)
+        capacity(r, kind === 'Principal' ? i.amount : q.total, date)
+      }
+      subject = id('WD', s.requests.length + 1)
+      s.requests.unshift({
+        id: subject,
+        owner: i.owner,
+        investment: i.id,
+        method: kind === 'Total' ? 'Renewal' : a.method,
+        date,
+        status: 'Requested',
+        kind,
+        round: kind === 'Principal' || kind === 'Total' ? r.id : null,
+        ...q,
+      })
+      break
+    }
+    case 'review': {
+      const w = get(s.requests, a.id)
+      const next = {
+        Requested: ['Under review'],
+        'Under review': ['Approved'],
+        Approved: ['Processing'],
+        Processing: ['Completed', 'Failed'],
+        Failed: ['Processing'],
+      }
+      check(next[w?.status]?.includes(a.state))
+      subject = w.id
+      if (a.state === 'Completed') {
+        const old = get(s.items, w.investment)
+        check(!old.closed)
+        const renewal = w.kind === 'Total' ? w.total : w.kind === 'Principal' ? old.amount : 0
+        const cash = w.total - renewal
+        if (renewal) capacity(get(s.rounds, w.round), renewal, date)
+        if (cash) {
+          const ref = reference(s, a.ref)
+          check(s.reserves[0].amount >= cash, 'reserve')
+          transaction(s, w.owner, renewal ? 'Interest' : 'Withdrawal', cash, w.method, date, old.id, ref)
+          s.reserves.unshift({ date, amount: s.reserves[0].amount - cash })
+          w.ref = ref
+        }
+        if (renewal) {
+          const item = issue(s, w.owner, get(s.rounds, w.round), renewal, 'Renewal', date)
+          w.renewed = item.id
+          w.ref ||= item.ref
+        }
+        old.closed = date
+        old.paid = w.kind === 'Total' ? 0 : w.interest
+        old.reinvested = w.kind === 'Total' ? w.interest : 0
+        w.completed = date
+      }
+      w.status = a.state
+      break
+    }
+    case 'reserve':
+      s.reserves.unshift({ date, amount: paise(a.amount) })
+      break
+    case 'clock':
+      check(validDate(a.date) && a.date > date)
+      s.date = a.date
+      break
+    default:
+      check(false)
+  }
+  s.revision++
+  s.audit.unshift({
+    id: s.revision,
+    date,
+    actor: admin ? 'Admin' : user,
+    actorId: user,
+    type: a.type,
+    subject,
+    state: ['review', 'payment', 'state'].includes(a.type) ? a.state : '',
+  })
+}
+function series(s, items) {
+  const start = month(s.date, -6)
+  const span = days(start, s.date)
+  return Array.from({ length: span + 1 }, (_, k) => {
+    const date = iso(Date.parse(start) + k * 86400000)
+    const amount = items.reduce(
+      (sum, i) => sum + (i.date <= date && (!i.closed || i.closed > date) ? i.amount : 0),
+      0,
+    )
+    return { date, amount }
+  })
+}
+export function view(s, user, admin = false) {
+  const own = (i) => admin || i.owner === user
+  const items = s.items.filter(own).map((i) => {
+    const request = pending(s, i)
+    const estimate = request || quote(i, s.date, 'estimate')
+    return {
+      ...i,
+      interest: i.closed ? 0 : estimate.interest,
+      expected: i.amount + simple(i.amount, YEAR),
+      quote: quote(i, s.date),
+      settlement: quote(i, s.date, 'shop'),
+      request: request?.id || null,
+      status: i.closed ? 'Completed' : request ? 'Pending' : i.maturity <= s.date ? 'Matured' : 'Active',
+    }
+  })
+  const active = items.filter((i) => !i.closed)
+  const events = s.events.filter(own)
+  const requests = s.requests.filter(own)
+  return {
+    date: s.date,
+    revision: s.revision,
+    profile: get(s.users, user),
+    items,
+    requests,
+    events,
+    payments: s.payments.filter(own),
+    rounds: s.rounds.map((r) => ({ ...r, status: status(r, s.date), remaining: r.target - r.confirmed })),
+    chart: series(s, items),
+    summary: {
+      amount: total(active, 'amount'),
+      interest: total(active, 'interest'),
+      expected: active.reduce((n, i) => n + (i.request ? get(requests, i.request).total : i.expected), 0),
+      paid: total(
+        items.filter((i) => i.closed),
+        'paid',
+      ),
+      reinvested: total(
+        items.filter((i) => i.reinvested),
+        'reinvested',
+      ),
+      received: total(
+        events.filter((e) => e.type === 'Investment'),
+        'amount',
+      ),
+      pending: requests.filter((w) => w.status !== 'Completed').length,
+      active: active.length,
+      completed: items.length - active.length,
+    },
+    ...(admin ? { users: s.users, reserves: s.reserves, audit: s.audit } : {}),
+  }
+}
