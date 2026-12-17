@@ -131,6 +131,14 @@ function text(value) {
   check(typeof value === 'string' && value.trim().length > 0 && value.length <= 60)
   return value.trim()
 }
+function payerDetails(action) {
+  const payer = text(action.payer)
+  const source = action.source == null || action.source === '' ? '' : text(action.source)
+  for (const value of [payer, source]) {
+    if (value) check(/\p{L}/u.test(value) && !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value), 'payer')
+  }
+  return { payer, source }
+}
 export const adminActions = ['round', 'state', 'payment', 'review', 'settle', 'reserve', 'clock', 'verify']
 export function change(s, a, user, admin = false) {
   check(a.revision === s.revision, 'stale')
@@ -183,9 +191,20 @@ export function change(s, a, user, admin = false) {
         ref,
         amount,
         method: a.method,
+        investorName: get(s.users, user).name,
+        ...payerDetails(a),
+        submittedAt: new Date().toISOString(),
         date,
         status: 'Pending',
       })
+      break
+    }
+    case 'addPayer': {
+      // Existing pending requests may be completed once, without rewriting the original terms.
+      const payment = get(s.payments, a.id)
+      check(payment?.owner === user && payment.status === 'Pending' && !payment.payer)
+      Object.assign(payment, payerDetails(a), { detailsAddedAt: new Date().toISOString() })
+      subject = payment.id
       break
     }
     case 'payment': {
@@ -197,6 +216,7 @@ export function change(s, a, user, admin = false) {
         p.investment = item.id
       }
       p.reviewed = date
+      p.reviewedAt = new Date().toISOString()
       p.status = a.state
       break
     }

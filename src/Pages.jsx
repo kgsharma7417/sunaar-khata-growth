@@ -15,6 +15,7 @@ import {
   ChevronDown,
 } from 'lucide-react'
 import { InvestmentTable, RoundCard } from './Dashboard'
+import { PaymentDetails } from './PaymentDetails'
 import { useUI, Tag, Row, Empty, money, date } from './ui'
 import Activity from './Activity'
 import { api } from './services'
@@ -127,7 +128,7 @@ function Profile() {
 function Payments() {
   const [status, filter] = useState('')
   const [q, search] = useState('')
-  const { d, t, admin, tr, open, hi } = useUI()
+  const { d, t, admin, tr, open } = useUI()
   const results = d.payments.filter(
     (p) =>
       (!status || p.status === status) &&
@@ -149,7 +150,11 @@ function Payments() {
         </h2>
         {!!d.payments.length && (
           <>
-            <SearchBox value={q} onChange={search} />
+            <SearchBox
+              value={q}
+              onChange={search}
+              label={t('Search name, bank or reference', 'नाम, बैंक या नंबर खोजें')}
+            />
             <select aria-label="Payment status" value={status} onChange={(e) => filter(e.target.value)}>
               <option value="">{t('All payments', 'सभी भुगतान')}</option>
               {['Pending', 'Confirmed', 'Rejected'].map((v) => (
@@ -174,23 +179,18 @@ function Payments() {
         !results.length && <Empty />
       )}
       {results.map((p) => (
-        <div className="between record" key={p.id}>
-          <div>
-            <b>
-              {p.id} · {money(p.amount, true)}
-            </b>
-            <small>
-              {p.owner} · {p.round} · {date(p.date, hi)} · {tr(p.method)}
-            </small>
-            <small>{p.ref}</small>
-            {p.reviewed && (
-              <small>
-                {tr(p.status)} · {date(p.reviewed, hi)}
-              </small>
-            )}
-          </div>
+        <div className="between record paymentRecord" key={p.id}>
+          <PaymentDetails payment={p} summary />
           <div className="actions">
             <Tag value={p.status} />
+            <button className="btn" onClick={() => open('paymentDetails', p)}>
+              {t('View details', 'जानकारी देखें')}
+            </button>
+            {!admin && p.status === 'Pending' && !p.payer && (
+              <button className="btn primary" onClick={() => open('addPayer', p)}>
+                {t('Add details', 'जानकारी जोड़ें')}
+              </button>
+            )}
             {p.investment && (
               <button
                 className="btn"

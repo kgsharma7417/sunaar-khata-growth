@@ -176,10 +176,15 @@ function Queue() {
             <small>
               {row.id} · {date(row.date, hi)}
             </small>
+            {!row.kind && (
+              <small>
+                {t('Paid by', 'पैसे देने वाले')} · {row.payer || t('Not provided', 'नाम नहीं दिया गया')}
+              </small>
+            )}
           </div>
           <div>
             <b>{money(row.total ?? row.amount, true)}</b>
-            <small>{row.kind ? tr(row.kind) : t('Payment', 'भुगतान')}</small>
+            <small>{row.kind ? tr(row.kind) : [tr(row.method), row.source].filter(Boolean).join(' · ')}</small>
           </div>
           <Tag value={row.status} />
           {row.needsRound ? (

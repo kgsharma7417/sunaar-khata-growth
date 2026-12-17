@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronRight, Printer } from 'lucide-react'
 import { Modal, Row, Tag, Demo, Empty, Method, Transactions, money, date, useUI } from './ui'
 import { InvestmentTable } from './Dashboard'
+import { PayerFields, PaymentDetails, referenceLabel } from './PaymentDetails'
 
 function Investment({ i, certificate }) {
   const { t, d, admin, hi, tr, open } = useUI()
@@ -114,6 +115,7 @@ export default function Dialogs({ type, item: i, extra }) {
   const [kind, choose] = useState('Full')
   const [start, setStart] = useState(d.date)
   const [query, search] = useState('')
+  const [method, setMethod] = useState('UPI')
   const [demoRef] = useState(() => 'DEMO-' + crypto.randomUUID().slice(0, 18).toUpperCase())
   const titles = {
     reroute: t('Change renewal round', 'नवीनीकरण राउंड बदलें'),
@@ -122,6 +124,8 @@ export default function Dialogs({ type, item: i, extra }) {
     certificate: i?.id,
     alerts: t('Notifications', 'सूचनाएँ'),
     submit: t('Demo investment', 'डेमो निवेश करें'),
+    addPayer: t('Add payment details', 'भुगतान की जानकारी जोड़ें'),
+    paymentDetails: t('Payment details', 'भुगतान की जानकारी'),
     withdraw: t('Withdrawal request', 'निकासी अनुरोध'),
     settle: t('Shop settlement', 'दुकान द्वारा निपटान'),
     roundState: t('Change round status', 'राउंड की स्थिति बदलें'),
@@ -137,15 +141,15 @@ export default function Dialogs({ type, item: i, extra }) {
     blocked = false
   const ref = (
     <label>
-      {t('Demo number (already filled in)', 'डेमो नंबर (पहले से भरा है)')}
+      {type === 'submit'
+        ? referenceLabel(method, t)
+        : t('Demo number (already filled in)', 'डेमो नंबर (पहले से भरा है)')}
       <input required name="ref" pattern="[A-Za-z0-9_\-]{4,45}" defaultValue={demoRef} />
     </label>
   )
   const amount = (
     <label>
-      {type === 'submit'
-        ? t('How much would you like to invest? (₹)', 'कितने रुपये लगाना चाहते हैं?')
-        : t('Amount (₹)', 'राशि (₹)')}
+      {type === 'submit' ? t('Investment (₹)', 'कितने रुपये?') : t('Amount (₹)', 'राशि (₹)')}
       <input
         required
         type="number"
@@ -264,8 +268,35 @@ export default function Dialogs({ type, item: i, extra }) {
     case 'certificate':
       body = <Investment i={i} certificate={type === 'certificate'} />
       break
+    case 'paymentDetails':
+      body = (
+        <div className="stack">
+          <PaymentDetails payment={i} />
+          <Print />
+        </div>
+      )
+      break
+    case 'addPayer':
+      action = { type, id: i.id }
+      body = (
+        <>
+          <Row label={i.id}>
+            {money(i.amount, true)} · {tr(i.method)}
+          </Row>
+          <Row label={referenceLabel(i.method, t)}>{i.ref}</Row>
+          <PayerFields method={i.method} />
+          <p>
+            {t(
+              'Check the name before saving. You can add these details only once.',
+              'नाम जाँच लें। यह जानकारी सिर्फ़ एक बार जोड़ सकते हैं।',
+            )}
+          </p>
+        </>
+      )
+      break
     case 'receipt': {
       const w = d.requests.find((w) => w.id === i.request)
+      const payment = d.payments.find((p) => p.id === i.payment)
       body = (
         <div className="stack">
           <h2 className="gold">Sunaar Khata · DEMO</h2>
@@ -273,6 +304,8 @@ export default function Dialogs({ type, item: i, extra }) {
             <Row label={i.id}>{date(i.date, hi)}</Row>
             <Row label={i.owner}>{i.investment}</Row>
             {i.payment && <Row label={t('Payment ID', 'भुगतान आईडी')}>{i.payment}</Row>}
+            {payment?.payer && <Row label={t('Paid by', 'पैसे देने वाले का नाम')}>{payment.payer}</Row>}
+            {payment?.source && <Row label={t('Payment details', 'भुगतान की जानकारी')}>{payment.source}</Row>}
             {w && (
               <>
                 <Row label={tr(w.kind)}>
@@ -318,6 +351,9 @@ export default function Dialogs({ type, item: i, extra }) {
       )
       break
     case 'payment':
+      action = { type, id: i.id, state: extra }
+      body = <PaymentDetails payment={i} />
+      break
     case 'review':
       action = { type, id: i.id, state: extra }
       body = (
@@ -354,18 +390,20 @@ export default function Dialogs({ type, item: i, extra }) {
           <Row label={t('Round', 'राउंड') + ' ' + i.id}>
             ₹2,000 – {money(i.remaining, !!(i.remaining % 100))}
           </Row>
-          {amount}
-          <Method label={t('Payment method (demo)', 'भुगतान का तरीका (डेमो)')} />
+          <div className="paymentInputs">
+            {amount}
+            <Method
+              value={method}
+              onChange={(e) => setMethod(e.target.value)}
+              label={t('Payment method', 'भुगतान का तरीका')}
+            />
+          </div>
+          <PayerFields method={method} />
           {ref}
           <Row label={t('Simple interest for 12 months', '12 महीने पूरे होने पर साधारण ब्याज')}>
             {t('12% per year', '12% सालाना')}
           </Row>
-          <p>
-            {t(
-              'Your request goes to the admin. They’ll check the remaining amount before approving it.',
-              'आपकी रिक्वेस्ट एडमिन के पास जाएगी। मंज़ूरी से पहले वे देखेंगे कि राउंड में कितनी रकम बाकी है।',
-            )}
-          </p>
+          <p>{t('The admin will review this request.', 'एडमिन आपकी रिक्वेस्ट जाँचेंगे।')}</p>
           <label className="demoConsent">
             <input type="checkbox" required />
             <span>
@@ -509,15 +547,15 @@ export default function Dialogs({ type, item: i, extra }) {
             run({ ...action, ...Object.fromEntries(new FormData(e.currentTarget)) })
           }}
         >
-          {type === 'submit' ? (
+          {type === 'submit' || type === 'addPayer' ? (
             <p className="notice">
               {t(
-                'This is a demo. Do not send money. You won’t be charged.',
-                'यह सिर्फ़ डेमो है। पैसे न भेजें। आपके खाते से पैसे नहीं कटेंगे।',
+                'Demo only. Do not send money or enter real payment or bank details.',
+                'सिर्फ़ डेमो है। पैसे न भेजें। असली बैंक या पेमेंट की जानकारी न भरें।',
               )}
             </p>
           ) : (
-            <Demo />
+            type !== 'payment' && <Demo />
           )}
           {body}
           {error && (
@@ -531,7 +569,13 @@ export default function Dialogs({ type, item: i, extra }) {
                 ? busy
                   ? t('Sending…', 'भेज रहे हैं…')
                   : t('Send request', 'रिक्वेस्ट भेजें')
-                : t('Confirm simulation', 'डेमो की पुष्टि करें')}
+                : type === 'addPayer'
+                  ? t('Save details', 'जानकारी सेव करें')
+                  : type === 'payment'
+                    ? extra === 'Confirmed'
+                      ? t('Approve request', 'रिक्वेस्ट मंज़ूर करें')
+                      : t('Reject request', 'रिक्वेस्ट अस्वीकार करें')
+                    : t('Confirm simulation', 'डेमो की पुष्टि करें')}
             </button>
             <button type="button" className="btn" onClick={close}>
               {t('Cancel', 'रद्द करें')}

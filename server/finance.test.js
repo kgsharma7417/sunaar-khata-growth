@@ -100,7 +100,7 @@ test('18% on deployed capital, 12% liability on total principal', () => {
 })
 const action = (s, data, admin = false) => change(s, { revision: s.revision, ...data }, owner, admin)
 const send = (s, amount, ref) =>
-  action(s, { type: 'submit', round: s.rounds[0].id, amount, ref, method: 'UPI' })
+  action(s, { type: 'submit', round: s.rounds[0].id, amount, ref, method: 'UPI', payer: 'Demo Payer' })
 const approve = (s, id) => action(s, { type: 'payment', id, state: 'Confirmed' }, true)
 const request = (s, item, kind = 'Full') =>
   action(s, { type: 'withdraw', investment: item.id, method: 'UPI', kind, round: s.rounds[0].id })
@@ -127,6 +127,60 @@ test('calendar boundaries, paise and leap-year maturity', () => {
   assert.equal(quote(i, '2027-04-30', 'shop').rate, 12)
   assert.equal(quote(i, '2027-04-29', 'shop').rate, null)
   assert.equal(quote(i, '2029-03-01').interest, 120000)
+})
+test('payment details preserve the investor name, payer and server timestamp', () => {
+  const s = seed()
+  const submit = {
+    type: 'submit',
+    method: 'Bank transfer',
+    amount: 7000,
+    ref: 'DEMO-7',
+    round: s.rounds[0].id,
+    investorName: 'Untrusted',
+    submittedAt: 'not a date',
+  }
+  for (const payer of [undefined, ' ', '1234', 'a'.repeat(61), 'abc\nxyz'])
+    assert.throws(() => action(s, { ...submit, payer }))
+  assert.equal(s.payments.length, 0)
+  action(s, { ...submit, payer: '  रीना शर्मा ', source: 'Sample Bank' })
+  const p = s.payments[0]
+  assert.equal(p.payer, 'रीना शर्मा')
+  assert.equal(p.source, 'Sample Bank')
+  assert.ok(Number.isFinite(Date.parse(p.submittedAt)))
+  action(s, { type: 'profile', name: 'Changed' })
+  assert.equal(p.investorName, 'Aarav Sharma')
+  assert.equal(view(s, 'SK-102').payments.length, 0)
+  assert.equal(view(s, owner, true).payments[0].payer, p.payer)
+  approve(s, p.id)
+  assert.ok(Number.isFinite(Date.parse(p.reviewedAt)))
+  assert.throws(() => action(s, { type: 'addPayer', id: p.id, payer: 'Changed' }))
+})
+test('only the original investor can complete a legacy pending request, once', () => {
+  const s = seed()
+  send(s, 7000, 'DEMO-OLD')
+  const p = s.payments[0]
+  delete p.payer
+  delete p.investorName
+  delete p.submittedAt
+  const details = {
+    type: 'addPayer',
+    id: p.id,
+    payer: 'Demo Name',
+    source: 'UPI App',
+    amount: 123,
+    ref: 'NEW',
+    method: 'Cash',
+  }
+  assert.throws(() => change(s, { revision: s.revision, ...details }, 'SK-102'))
+  action(s, details)
+  assert.ok(p.detailsAddedAt)
+  assert.equal(p.submittedAt, undefined)
+  assert.deepEqual([p.payer, p.method, p.ref, p.amount], ['Demo Name', 'UPI', 'DEMO-OLD', 700000])
+  assert.equal(s.audit[0].subject, p.id)
+  assert.throws(() => action(s, details))
+  approve(s, p.id)
+  delete p.payer
+  assert.throws(() => action(s, details))
 })
 test('confirmation checks capacity again and full round closes', () => {
   const s = seed()

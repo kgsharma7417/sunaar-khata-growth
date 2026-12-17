@@ -1,3 +1,55 @@
+.paymentInputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: end;
+  gap: 12px;
+}
+.paymentInputs select {
+  padding-inline: 8px;
+}
+.payerFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.payerFields small {
+  display: inline;
+  color: var(--muted);
+}
+.paymentRecord .paymentSummary {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 310px;
+}
+.paymentSummary small {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #c4c5cb;
+}
+.paymentSummary small strong {
+  color: var(--gold);
+}
+.paymentDetails .row {
+  padding-block: 9px;
+}
+.paymentDetails .notice {
+  margin-top: 16px;
+}
+.paymentDetails .row strong {
+  max-width: 58%;
+}
+@media (max-width: 480px) {
+  .paymentDetails .row {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .paymentDetails .row strong {
+    max-width: 100%;
+    text-align: left;
+  }
+}
 .investForm.stack {
   gap: 14px;
 }

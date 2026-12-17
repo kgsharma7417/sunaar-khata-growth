@@ -53,6 +53,8 @@ test('D1 simulation keeps users separate, handles simultaneous approvals and com
     round: rounds[0].id,
     ref: 'DEMO-001',
     method: 'Cash',
+    payer: 'Demo Payer',
+    source: 'Demo Counter',
   })
   const confirm = {
     type: 'payment',
@@ -83,6 +85,7 @@ test('D1 simulation keeps users separate, handles simultaneous approvals and com
   const other = await second(load)
   for (const key of ['payments', 'requests', 'items', 'events']) assert.deepEqual(other[key], [])
   assert.ok(!JSON.stringify(other).includes('first@example.test'))
+  assert.ok(!JSON.stringify(other).includes('Demo Payer'))
   assert.equal((await admin(load)).reserveBalance, 0)
 })
 

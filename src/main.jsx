@@ -84,6 +84,7 @@ const errors = {
   denied: ['Admin access required.', 'प्रशासक की अनुमति आवश्यक है।'],
   mobile: ['Use a 10-digit test mobile number.', '10 अंकों का टेस्ट मोबाइल नंबर इस्तेमाल करें।'],
   amount: ['Enter a positive amount with up to two decimals.', 'दो दशमलव तक सही राशि भरें।'],
+  payer: ['Enter a name using letters, not just numbers.', 'नाम में अक्षर भी लिखें। सिर्फ़ नंबर न डालें।'],
 }
 const route = () => (location.hash === '#superadmin' ? 'admin' : location.hash.slice(1) || 'home')
 function App() {

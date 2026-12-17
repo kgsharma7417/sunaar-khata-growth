@@ -15,6 +15,7 @@ const inputErrors = new Set([
   'undecided',
   'mobile',
   'amount',
+  'payer',
 ])
 
 export async function onRequest({ request, env }) {

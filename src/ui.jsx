@@ -47,6 +47,7 @@ export const words = {
   Cash: 'नकद',
   UPI: 'UPI',
   submit: 'भुगतान दर्ज',
+  addPayer: 'भुगतान की जानकारी जोड़ी',
   payment: 'भुगतान जाँच',
   review: 'निकासी जाँच',
   withdraw: 'निकासी',
