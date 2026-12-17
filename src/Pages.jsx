@@ -3,8 +3,9 @@ import { ArrowRight, Plus, Download, ChevronRight, ArrowUpRight } from 'lucide-r
 import { InvestmentTable, RoundCard } from './Dashboard'
 import { useUI, Tag, Transactions, Stats, Row, Empty, Demo, money, date } from './ui'
 import { api } from './services'
+import Admin, { Investors, SearchBox, matches } from './Admin'
 
-function Calculator() {
+export function Calculator() {
   const { t } = useUI()
   const [amount, setAmount] = useState('10000')
   const [months, setMonths] = useState(12)
@@ -116,6 +117,7 @@ function Profile() {
             {t('Full name', 'पूरा नाम')}
             <input name="name" required maxLength="60" defaultValue={p.name} />
           </label>
+          {p.email && <Row label={t('Email', 'ईमेल')}>{p.email}</Row>}
           <Row label={t('Demo verification', 'डेमो सत्यापन')}>
             {p.verified ? t('Reviewed', 'जाँच पूरी') : t('Pending', 'लंबित')}
           </Row>
@@ -163,41 +165,46 @@ function Profile() {
   )
 }
 function Payments() {
+  const [q, search] = useState('')
   const { d, t, admin, tr, open, hi } = useUI()
   return (
     <section className="card">
       <h2>{t('Payment reviews', 'भुगतान की जाँच')}</h2>
-      {!d.payments.length && <Empty />}
-      {d.payments.map((p) => (
-        <div className="between record" key={p.id}>
-          <div>
-            <b>
-              {p.id} · {money(p.amount, true)}
-            </b>
-            <small>
-              {p.owner} · {p.round} · {date(p.date, hi)} · {tr(p.method)}
-            </small>
-            <small>{p.ref}</small>
+      <SearchBox value={q} onChange={search} />
+      {!d.payments.some((p) => matches(p, q)) && <Empty />}
+      {d.payments
+        .filter((p) => matches(p, q))
+        .map((p) => (
+          <div className="between record" key={p.id}>
+            <div>
+              <b>
+                {p.id} · {money(p.amount, true)}
+              </b>
+              <small>
+                {p.owner} · {p.round} · {date(p.date, hi)} · {tr(p.method)}
+              </small>
+              <small>{p.ref}</small>
+            </div>
+            <div className="actions">
+              <Tag value={p.status} />
+              {admin && p.status === 'Pending' && (
+                <>
+                  <button className="btn" onClick={() => open('payment', p, 'Rejected')}>
+                    {t('Reject', 'अस्वीकार')}
+                  </button>
+                  <button className="btn primary" onClick={() => open('payment', p, 'Confirmed')}>
+                    {t('Verify & confirm', 'जाँच कर पुष्टि करें')}
+                  </button>
+                </>
+              )}
+            </div>
           </div>
-          <div className="actions">
-            <Tag value={p.status} />
-            {admin && p.status === 'Pending' && (
-              <>
-                <button className="btn" onClick={() => open('payment', p, 'Rejected')}>
-                  {t('Reject', 'अस्वीकार')}
-                </button>
-                <button className="btn primary" onClick={() => open('payment', p, 'Confirmed')}>
-                  {t('Verify & confirm', 'जाँच कर पुष्टि करें')}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      ))}
+        ))}
     </section>
   )
 }
 function Withdrawals() {
+  const [q, search] = useState('')
   const { d, t, tr, open, admin, hi } = useUI()
   const next = {
     Requested: 'Under review',
@@ -224,81 +231,45 @@ function Withdrawals() {
         )}
       </p>
       <section className="card">
-        {!d.requests.length && <Empty />}
-        {d.requests.map((w) => (
-          <div className="record between" key={w.id}>
-            <div>
-              <b>
-                {w.id} · {w.investment} · {tr(w.kind)}
-              </b>
-              <small>
-                {date(w.date, hi)} · {tr(w.method)} · {w.rate}% · {t('Interest', 'ब्याज')}{' '}
-                {money(w.interest, true)}
-              </small>
-              <small>
-                {w.ref} {w.renewed}
-              </small>
-            </div>
-            <div className="actions">
-              <strong>{money(w.total, true)}</strong>
-              <Tag value={w.status} />
-              {admin && next[w.status] && (
-                <>
-                  <button className="btn" onClick={() => open('review', w, next[w.status])}>
-                    {tr(next[w.status])}
-                    <ArrowRight size={14} />
-                  </button>
-                  {w.status === 'Processing' && (
-                    <button className="btn" onClick={() => open('review', w, 'Failed')}>
-                      {t('Mark failed', 'विफल')}
+        <SearchBox value={q} onChange={search} />
+        {!d.requests.some((w) => matches(w, q)) && <Empty />}
+        {d.requests
+          .filter((w) => matches(w, q))
+          .map((w) => (
+            <div className="record between" key={w.id}>
+              <div>
+                <b>
+                  {w.id} · {w.investment} · {tr(w.kind)}
+                  {admin && ' · ' + w.owner}
+                </b>
+                <small>
+                  {date(w.date, hi)} · {tr(w.method)} · {w.rate}% · {t('Interest', 'ब्याज')}{' '}
+                  {money(w.interest, true)}
+                </small>
+                <small>
+                  {w.ref} {w.renewed}
+                </small>
+              </div>
+              <div className="actions">
+                <strong>{money(w.total, true)}</strong>
+                <Tag value={w.status} />
+                {admin && next[w.status] && (
+                  <>
+                    <button className="btn" onClick={() => open('review', w, next[w.status])}>
+                      {tr(next[w.status])}
+                      <ArrowRight size={14} />
                     </button>
-                  )}
-                </>
-              )}
+                    {w.status === 'Processing' && (
+                      <button className="btn" onClick={() => open('review', w, 'Failed')}>
+                        {t('Mark failed', 'विफल')}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
       </section>
-    </>
-  )
-}
-function Admin() {
-  const { d, t, open, hi } = useUI()
-  const s = d.summary
-  return (
-    <>
-      <div className="between">
-        <h2>{t('Demo ledger', 'डेमो खाता')}</h2>
-        <button className="btn" onClick={() => open('clock')}>
-          {date(d.date, hi)} <ChevronRight size={14} />
-        </button>
-      </div>
-      <Stats
-        rows={[
-          [t('Investors', 'निवेशक'), d.users.length],
-          [t('Total received', 'कुल प्राप्त'), money(s.received, true)],
-          [t('Active investments', 'सक्रिय निवेश'), s.active],
-          [t('Outstanding principal', 'बकाया मूलधन'), money(s.amount, true)],
-          [t('Est. interest liability', 'अनुमानित ब्याज देयता'), money(s.interest, true)],
-          [t('Interest settled', 'निपटाया ब्याज'), money(s.paid, true)],
-          [t('Available reserve', 'उपलब्ध रिज़र्व'), money(d.reserves[0].amount, true)],
-          [t('Pending withdrawals', 'लंबित निकासी'), s.pending],
-          [t('Open rounds', 'खुले राउंड'), d.rounds.filter((r) => r.status === 'Open').length],
-        ]}
-      />
-      <div className="actions">
-        <button className="btn" onClick={() => open('reserve')}>
-          {t('Record reserve', 'रिज़र्व दर्ज करें')}
-        </button>
-        <a className="btn primary" href="#admin-rounds">
-          {t('Manage funding', 'फ़ंडिंग प्रबंधन')}
-        </a>
-      </div>
-      <Payments />
-      <h2>{t('Upcoming maturities', 'आगामी परिपक्वताएँ')}</h2>
-      <InvestmentTable
-        items={d.items.filter((i) => !i.closed).sort((a, b) => a.maturity.localeCompare(b.maturity))}
-      />
     </>
   )
 }
@@ -417,7 +388,7 @@ function Reports() {
     </>
   )
 }
-function Support({ policy }) {
+export function Support({ policy }) {
   const { t, community } = useUI()
   const faqs = [
     [
@@ -504,6 +475,7 @@ function Support({ policy }) {
 export default function Pages({ page }) {
   const { d, admin, t, open, busy, run } = useUI()
   const [filter, setFilter] = useState(0)
+  const [query, search] = useState('')
   switch (page) {
     case 'rounds':
       return (
@@ -535,6 +507,7 @@ export default function Pages({ page }) {
     case 'investments':
       return (
         <>
+          <SearchBox value={query} onChange={search} />
           <div className="actions">
             {[t('All', 'सभी'), t('Active', 'सक्रिय'), t('Completed', 'पूरे')].map((x, i) => (
               <button
@@ -546,7 +519,11 @@ export default function Pages({ page }) {
               </button>
             ))}
           </div>
-          <InvestmentTable items={d.items.filter((i) => !filter || (filter === 1 ? !i.closed : i.closed))} />
+          <InvestmentTable
+            items={d.items.filter(
+              (i) => matches(i, query) && (!filter || (filter === 1 ? !i.closed : i.closed)),
+            )}
+          />
           <p className="muted">
             {t(
               'Open an investment for its certificate, withdrawal options and history.',
@@ -558,7 +535,8 @@ export default function Pages({ page }) {
     case 'transactions':
       return (
         <section className="card">
-          <Transactions events={d.events} />
+          <SearchBox value={query} onChange={search} />
+          <Transactions events={d.events.filter((e) => matches(e, query))} />
         </section>
       )
     case 'withdrawals':
@@ -572,36 +550,7 @@ export default function Pages({ page }) {
     case 'reports':
       return <Reports />
     case 'users':
-      return (
-        <section className="card">
-          {d.users.map((p) => (
-            <div key={p.id} className="between record">
-              <div>
-                <b>
-                  {p.id} · {p.name}
-                </b>
-                <small>
-                  {p.nominee
-                    ? [p.nominee.name, p.nominee.relationship, p.nominee.mobile].join(' · ')
-                    : t('No nominee', 'नॉमिनी नहीं')}
-                </small>
-              </div>
-              <div className="actions">
-                <button className="btn" onClick={() => open('history', p)}>
-                  {t('History', 'इतिहास')}
-                </button>
-                <button
-                  disabled={busy || p.verified}
-                  className="btn"
-                  onClick={() => run({ type: 'verify', user: p.id })}
-                >
-                  {p.verified ? t('Reviewed', 'जाँच पूरी') : t('Simulate verification', 'डेमो सत्यापन')}
-                </button>
-              </div>
-            </div>
-          ))}
-        </section>
-      )
+      return <Investors />
     case 'payments':
       return <Payments />
     default:

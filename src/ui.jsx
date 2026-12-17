@@ -57,6 +57,7 @@ export const words = {
   clock: 'तारीख़',
   settle: 'निपटान',
   verify: 'सत्यापन',
+  registration: 'पंजीकरण',
   Admin: 'प्रशासक',
 }
 export function Tag({ value }) {

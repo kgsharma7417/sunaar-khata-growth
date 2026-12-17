@@ -11,8 +11,9 @@ try {
     if (m.type() === 'error') errors.push(m.text())
   })
   page.setDefaultTimeout(5500)
+  const base = process.env.DEMO_URL || 'http://localhost:5173/'
   const go = async (key) => {
-    await page.goto('http://localhost:5173/#' + key)
+    await page.goto(base + '#' + key)
     await page.locator('nav .selected[href="#' + key + '"]').waitFor({ state: 'attached' })
     await page.waitForLoadState('networkidle')
   }
@@ -21,6 +22,42 @@ try {
     await click('Confirm simulation')
     await page.locator('dialog').waitFor({ state: 'detached' })
   }
+  await page.goto(base)
+  await page.getByText('Explore investor demo').waitFor()
+  await page.waitForLoadState('networkidle')
+  await page.screenshot({ path: '.demo/testHome.png' })
+  await click('Sign in')
+  await page.locator('input[name=email]').waitFor()
+  assert.equal(await page.locator('input[type=tel]').count(), 0)
+  await page.screenshot({ path: '.demo/testLogin.png' })
+  await click('New here? Create a test account')
+  await page.locator('[name=name]').fill('Test person')
+  const access = async () => {
+    await page.locator('[name=email]').fill('example@example.test')
+    await page.locator('[name=password]').fill('Fictional-test-77')
+  }
+  await access()
+  await click('Create account')
+  await page.locator('.portfolio').waitFor()
+  assert.equal(await page.locator('.portfolio h1').textContent(), '₹0')
+  assert.equal(await page.locator('.switch').count(), 0)
+  const logout = async () => {
+    await page.locator('.person').click()
+    await click('Log out')
+    await page.locator('.siteHeader').waitFor()
+  }
+  await logout()
+  await click('Sign in')
+  await access()
+  await click('Continue')
+  await page.getByText('Welcome back, Test').waitFor()
+  await logout()
+  await click('Admin demo')
+  await page.locator('.metrics').waitFor()
+  await page.screenshot({ path: '.demo/testAdmin.png' })
+  await go('admin-users')
+  await page.locator('input[type=search]').fill('example@example.test')
+  assert.equal(await page.locator('.personRow').count(), 1)
   await go('dashboard')
   assert.equal(await page.locator('.portfolio h1').textContent(), '₹1,25,000')
   await page.screenshot({ path: '.demo/test1440.png' })

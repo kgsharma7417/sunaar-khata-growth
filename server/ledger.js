@@ -276,6 +276,7 @@ function series(s, items) {
   })
 }
 export function view(s, user, admin = false) {
+  const profile = ({ id, name, nominee, verified, email }) => ({ id, name, nominee, verified, email })
   const own = (i) => admin || i.owner === user
   const items = s.items.filter(own).map((i) => {
     const request = pending(s, i)
@@ -293,10 +294,37 @@ export function view(s, user, admin = false) {
   const active = items.filter((i) => !i.closed)
   const events = s.events.filter(own)
   const requests = s.requests.filter(own)
+  const unpaid = requests.filter((w) => w.status !== 'Completed')
+  const cashDue = unpaid.reduce(
+    (n, w) => n + (w.kind === 'Total' ? 0 : w.kind === 'Principal' ? w.interest : w.total),
+    0,
+  )
+  const tracking = admin
+    ? {
+        cashDue,
+        reserveAfterRequests: s.reserves[0].amount - cashDue,
+        approvals: s.payments.filter((p) => p.status === 'Pending').length,
+        pendingAmount: total(
+          s.payments.filter((p) => p.status === 'Pending'),
+          'amount',
+        ),
+        upcoming: active.filter((i) => !i.request && days(s.date, i.maturity) <= 30).length,
+        accounts: s.users.map((u) => {
+          const holdings = active.filter((i) => i.owner === u.id)
+          return {
+            ...profile(u),
+            amount: total(holdings, 'amount'),
+            interest: total(holdings, 'interest'),
+            active: holdings.length,
+            pending: unpaid.filter((w) => w.owner === u.id).length,
+          }
+        }),
+      }
+    : null
   return {
     date: s.date,
     revision: s.revision,
-    profile: get(s.users, user),
+    profile: profile(get(s.users, user)),
     items,
     requests,
     events,
@@ -323,6 +351,6 @@ export function view(s, user, admin = false) {
       active: active.length,
       completed: items.length - active.length,
     },
-    ...(admin ? { users: s.users, reserves: s.reserves, audit: s.audit } : {}),
+    ...(admin ? { tracking, users: tracking.accounts, reserves: s.reserves, audit: s.audit } : {}),
   }
 }

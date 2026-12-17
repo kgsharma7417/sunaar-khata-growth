@@ -1,0 +1,157 @@
+.access .btn.google {
+  background: #f7f7f7;
+  color: #222;
+  border-color: #fff;
+}
+.access .btn.google:hover:not(:disabled) {
+  background: #eee;
+  color: #161616;
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.or:before,
+.or:after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.metrics .card {
+  padding: 19px 20px;
+  background: linear-gradient(150deg, #1c1d20, #141517);
+}
+.metrics .card:hover {
+  border-color: #78623d;
+}
+.metrics .card > span {
+  color: #b9bac0;
+  display: block;
+  font-size: 13px;
+  margin: 15px 0 5px;
+}
+.metrics .card > b {
+  display: block;
+  font-size: clamp(20px, 1.7vw, 28px);
+  letter-spacing: -0.6px;
+  overflow-wrap: anywhere;
+}
+.metrics .between {
+  color: var(--muted);
+}
+.metricIcon {
+  background: #342b1d;
+  padding: 9px;
+  display: flex;
+  border-radius: 11px;
+  color: var(--gold);
+}
+.metrics .card:nth-child(4) .metricIcon {
+  color: var(--green);
+  background: #16342c;
+}
+.tasklist {
+  padding-bottom: 12px;
+}
+.tasklist h2 {
+  margin-bottom: 10px;
+}
+.tasklist .txn {
+  padding: 15px 0;
+}
+.tasklist .txn > svg {
+  color: var(--muted);
+}
+.adminTools {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.adminTools .btn {
+  min-height: 38px;
+  padding: 8px 13px;
+}
+.adminTools select {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+}
+.searchBox {
+  position: relative;
+  flex: 1;
+  min-width: min(280px, 100%);
+}
+.searchBox svg {
+  position: absolute;
+  left: 15px;
+  top: 14px;
+  color: var(--muted);
+}
+.searchBox input {
+  padding-left: 42px;
+  margin: 0;
+}
+.personRow {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr 1fr auto;
+  gap: 16px;
+  align-items: center;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.personRow:last-child {
+  border: 0;
+}
+.personRow .btn {
+  padding: 9px 12px;
+}
+@media (max-width: 1120px) {
+  .metrics .card {
+    padding: 16px;
+  }
+  .personRow {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 850px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .metrics .card {
+    padding: 14px;
+  }
+  .metrics .card > b {
+    font-size: 18px;
+  }
+  .metrics .card > span {
+    font-size: 12px;
+  }
+  .metrics small {
+    font-size: 11px;
+  }
+  .tasklist .txn {
+    padding: 12px 0;
+  }
+  .adminTools .actions {
+    gap: 7px;
+  }
+  .adminTools .btn {
+    padding-inline: 10px;
+  }
+  .personRow .actions {
+    grid-column: 1/-1;
+  }
+  .personRow > div:first-child {
+    grid-column: 1/-1;
+  }
+}

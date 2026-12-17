@@ -26,8 +26,9 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/manrope'
 import './style.css'
-import { api, cloud, sendCode, watchAuth, logout } from './services'
+import { api, cloud, watchAuth, logout } from './services'
 import { UI, words } from './ui'
+import Home from './Home'
 import Dashboard from './Dashboard'
 import Pages from './Pages'
 import Dialogs from './Dialogs'
@@ -72,7 +73,7 @@ const errors = {
   mobile: ['Use a 10-digit test mobile number.', '10 अंकों का टेस्ट मोबाइल नंबर इस्तेमाल करें।'],
   amount: ['Enter a positive amount with up to two decimals.', 'दो दशमलव तक सही राशि भरें।'],
 }
-const route = () => location.hash.slice(1) || 'dashboard'
+const route = () => location.hash.slice(1) || 'home'
 function App() {
   const [hi, language] = useState(localStorage.getItem('lang') === 'hi')
   const t = (en, h) => (hi ? h : en)
@@ -86,13 +87,16 @@ function App() {
   const [busy, lock] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [session, login] = useState(null)
-  const [code, challenge] = useState(null)
+  const publicPage = ['home', 'learn', 'faq', 'terms', 'login', 'register'].includes(page)
   const [notice, flash] = useState(false)
   const [seen, mark] = useState(Number(localStorage.getItem('seen') ?? -1))
   const [popover, drop] = useState('')
   const seq = useRef(0)
   const nav = admin ? management : investor
   const current = nav.find((n) => n[0] === page) || nav[0]
+  useEffect(() => {
+    document.title = (publicPage ? 'Sunaar Khata' : t(current[2], current[3]) + ' | Sunaar Khata') + ' · Demo'
+  }, [page, hi])
   const close = () => {
     show(null)
     warn('')
@@ -123,6 +127,12 @@ function App() {
       }
     } catch (e) {
       if (n !== seq.current) return
+      if (e.message === 'login') {
+        login(false)
+        setData(null)
+        close()
+        return
+      }
       if (e.message === 'denied' && admin) {
         location.hash = 'dashboard'
         return
@@ -137,10 +147,10 @@ function App() {
       login(x || false)
       if (!x) {
         setData(null)
-        challenge(null)
+        drop('')
         close()
       }
-    }).catch(() => warn('Firebase configuration error'))
+    }).catch(() => warn('Cannot connect. Check the demo server and Firebase configuration.'))
     const move = () => {
       navigate(route())
       close()
@@ -162,7 +172,7 @@ function App() {
     }
   }, [])
   useEffect(() => {
-    if (session) run({ type: 'load' })
+    if (session && !publicPage) run({ type: 'load' })
   }, [session, page])
   useEffect(() => {
     document.documentElement.lang = hi ? 'hi' : 'en'
@@ -172,49 +182,34 @@ function App() {
     language(!hi)
     drop('')
   }
-  if (session === false)
+  async function enter(target, sample = false) {
+    lock(true)
+    try {
+      if (sample) await api({ type: 'sample' })
+      if (!cloud) login(true)
+      location.hash = target
+    } catch (e) {
+      fail(e)
+    } finally {
+      lock(false)
+    }
+  }
+  async function signOut() {
+    ++seq.current
+    await logout()
+    login(false)
+    setData(null)
+    close()
+    drop('')
+    toggle(false)
+    setHidden(false)
+    location.hash = 'home'
+  }
+  if (session !== null && (publicPage || !session))
     return (
-      <div className="center">
-        <form
-          className="card login stack"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            lock(true)
-            warn('')
-            const v = new FormData(e.currentTarget).get('value')
-            try {
-              if (code) await code.confirm(v)
-              else challenge(await sendCode(v))
-            } catch {
-              warn(t('Check the Firebase test number or code.', 'टेस्ट नंबर या कोड जाँचें।'))
-            } finally {
-              lock(false)
-            }
-          }}
-        >
-          <img src="/mark.svg" width="46" />
-          <h2>Sunaar Khata · {t('Test login', 'टेस्ट लॉगिन')}</h2>
-          <p>{t('Use only a fictional Firebase test number.', 'सिर्फ़ Firebase टेस्ट नंबर का उपयोग करें।')}</p>
-          <label>
-            {code ? 'OTP' : t('Test mobile (+91)', 'टेस्ट मोबाइल (+91)')}
-            <input
-              key={!!code}
-              name="value"
-              inputMode="numeric"
-              required
-              pattern={code ? '[0-9]{6}' : '[6-9][0-9]{9}'}
-            />
-          </label>
-          <div id="captcha" />
-          <button disabled={busy} className="btn primary">
-            {code ? t('Verify', 'पुष्टि करें') : t('Get OTP', 'OTP लें')}
-          </button>
-          <button className="plain" type="button" onClick={changeLang}>
-            {hi ? 'English' : 'हिन्दी'}
-          </button>
-          <span className="error">{error}</span>
-        </form>
-      </div>
+      <UI.Provider value={{ t, tr, hi, busy, error, community }}>
+        <Home page={page} session={session} enter={enter} signOut={signOut} changeLang={changeLang} />
+      </UI.Provider>
     )
   if (!d || d.admin !== admin)
     return (
@@ -235,7 +230,7 @@ function App() {
       <div className="shell" onClick={() => popover && drop('')}>
         {menu && <div className="shade" onClick={() => toggle(false)} />}
         <aside className={menu ? 'shown' : ''}>
-          <a href={admin ? '#admin' : '#dashboard'} className="brand" onClick={() => toggle(false)}>
+          <a href="#home" className="brand" onClick={() => toggle(false)}>
             <img src="/mark.svg" alt="" />
             <div>
               Sunaar Khata<small>{admin ? 'ADMIN PORTAL' : 'GROWTH COMMUNITY'}</small>
@@ -331,7 +326,8 @@ function App() {
                     </a>
                   )}
                   <button onClick={changeLang}>{hi ? 'English' : 'हिन्दी'}</button>
-                  {cloud && <button onClick={logout}>{t('Log out', 'लॉग आउट')}</button>}
+                  <a href="#home">{t('Website home', 'वेबसाइट का होम')}</a>
+                  <button onClick={signOut}>{t('Log out', 'लॉग आउट')}</button>
                 </div>
               )}
             </div>

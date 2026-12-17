@@ -2,6 +2,49 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { calculator, month, paise, quote, status, illustration } from './finance.js'
 import { seed, change, view } from './ledger.js'
+import { localAccess } from './demoAccess.js'
+test('local registration, sign-out, sign-in and isolation from admin records', () => {
+  const s = seed()
+  const account = {
+    type: 'register',
+    name: 'Test investor',
+    email: 'demo@example.test',
+    password: 'Sample-only-987',
+  }
+  assert.throws(() => localAccess(s, { type: 'load' }), /login/)
+  assert.equal(localAccess(s, account).canAdmin, false)
+  const id = s.viewer
+  assert.throws(() => localAccess(s, account), /exists/)
+  assert.equal(view(s, id).items.length, 0)
+  assert.equal(view(s, id).tracking, undefined)
+  assert.equal(JSON.stringify(s).includes(account.password), false)
+  assert.equal(JSON.stringify(view(s, id, true)).includes(s.localLogins[id].hash), false)
+  localAccess(s, { type: 'logout' })
+  assert.equal(localAccess(s, { type: 'session' }).signedIn, false)
+  localAccess(s, { ...account, type: 'signIn' })
+  assert.equal(s.viewer, id)
+})
+test('Google identity comes from the server and does not grant admin rights', () => {
+  const s = seed()
+  assert.throws(() => localAccess(s, { type: 'google' }), /login/)
+  assert.equal(localAccess(s, { type: 'google' }, 'test-user').canAdmin, false)
+  const id = s.viewer
+  localAccess(s, { type: 'logout' })
+  localAccess(s, { type: 'google' }, 'test-user')
+  assert.equal(s.viewer, id)
+  assert.equal(s.users.length, 3)
+})
+test('admin reserve forecast updates as withdrawals are completed', () => {
+  const s = seed()
+  const item = s.items.find((i) => i.owner === owner && !i.closed)
+  request(s, item)
+  const g = view(s, owner, true).tracking
+  assert.equal(g.cashDue, s.requests[0].total)
+  assert.equal(g.accounts.find((i) => i.id === owner).pending, 1)
+  finish(s)
+  assert.equal(s.reserves[0].amount, g.reserveAfterRequests)
+  assert.equal(view(s, owner, true).tracking.cashDue, 0)
+})
 const owner = 'SK-101'
 test('18% on deployed capital, 12% liability on total principal', () => {
   assert.deepEqual(illustration({ capital: 200000, deployed: 200000, expenses: 5000, losses: 700 }), {

@@ -105,7 +105,7 @@ export function RoundCard({ r, compact = false }) {
         </p>
       )}
       {compact ? (
-        <a href="#rounds" className="btn outline">
+        <a href={admin ? '#admin-rounds' : '#rounds'} className="btn outline">
           {t('View funding round', 'राउंड की जानकारी')}
           <ArrowRight size={17} />
         </a>
@@ -135,7 +135,7 @@ export function RoundCard({ r, compact = false }) {
   )
 }
 
-function Chart() {
+export function Chart() {
   const { d, t, hi, hidden } = useUI()
   const [period, setPeriod] = useState(6)
   const [hover, point] = useState(null)

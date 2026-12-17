@@ -19,23 +19,45 @@ if (app && env.VITE_FIREBASE_ANALYTICS === 'true') {
     })
     .catch(() => console.warn('Analytics unavailable'))
 }
-let auth, sdk, verifier
+let auth, sdk
+async function initAuth() {
+  if (!app) throw Error('configuration')
+  if (!auth) {
+    sdk = await import('firebase/auth')
+    auth = sdk.getAuth(app)
+    if (!cloud) await sdk.setPersistence(auth, sdk.inMemoryPersistence)
+  }
+}
 export async function watchAuth(cb) {
   if (!cloud) {
-    cb(true)
+    cb((await api({ type: 'session' })).signedIn)
     return
   }
-  if (!app) throw Error('configuration')
-  sdk = await import('firebase/auth')
-  auth = sdk.getAuth(app)
+  await initAuth()
   sdk.onAuthStateChanged(auth, cb)
 }
-export async function sendCode(phone) {
-  verifier?.clear()
-  verifier = new sdk.RecaptchaVerifier(auth, 'captcha', { size: 'invisible' })
-  return sdk.signInWithPhoneNumber(auth, '+91' + phone, verifier)
+export async function googleAccess() {
+  await initAuth()
+  const provider = new sdk.GoogleAuthProvider()
+  provider.setCustomParameters({ prompt: 'select_account' })
+  await sdk.signInWithPopup(auth, provider)
+  if (!cloud) {
+    try {
+      await api({ type: 'google' })
+    } finally {
+      await sdk.signOut(auth)
+    }
+  }
 }
-export const logout = () => sdk.signOut(auth)
+export async function emailAccess(register, email, password, name) {
+  if (!cloud) return api({ type: register ? 'register' : 'signIn', email, password, name })
+  if (register) {
+    await sdk.createUserWithEmailAndPassword(auth, email, password)
+    const user = await api({ type: 'load' })
+    await api({ type: 'profile', revision: user.revision, name })
+  } else await sdk.signInWithEmailAndPassword(auth, email, password)
+}
+export const logout = () => (cloud ? sdk.signOut(auth) : api({ type: 'logout' }))
 export const artwork =
   env.VITE_CLOUDINARY_CLOUD_NAME && env.VITE_CLOUDINARY_PUBLIC_ID
     ? 'https://res.cloudinary.com/' +
