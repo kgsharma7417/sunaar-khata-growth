@@ -98,6 +98,10 @@ export function seed() {
   s.reserves.push({ date: s.date, amount: 7500000 })
   return s
 }
+function split(w) {
+  const cash = w.kind === 'Total' ? 0 : w.kind === 'Principal' ? w.interest : w.total
+  return { cash, renewal: w.total - cash }
+}
 function pending(s, i) {
   return s.requests.find((w) => w.investment === i.id && w.status !== 'Completed')
 }
@@ -132,6 +136,7 @@ export function change(s, a, user, admin = false) {
       break
     }
     case 'verify':
+      check(get(s.users, a.user) && !get(s.users, a.user).verified)
       get(s.users, a.user).verified = true
       subject = a.user
       break
@@ -177,6 +182,7 @@ export function change(s, a, user, admin = false) {
         const item = issue(s, p.owner, get(s.rounds, p.round), p.amount, p.method, date, p.ref)
         p.investment = item.id
       }
+      p.reviewed = date
       p.status = a.state
       break
     }
@@ -205,6 +211,18 @@ export function change(s, a, user, admin = false) {
       })
       break
     }
+    case 'reroute': {
+      const w = get(s.requests, a.id)
+      check(w && w.owner === user && w.status !== 'Completed' && w.round)
+      const { renewal } = split(w)
+      const prev = get(s.rounds, w.round)
+      check(status(prev, date) !== 'Open' || prev.target - prev.confirmed < renewal)
+      capacity(r, renewal, date)
+      w.round = r.id
+      w.status = 'Requested'
+      subject = w.id
+      break
+    }
     case 'review': {
       const w = get(s.requests, a.id)
       const next = {
@@ -219,14 +237,13 @@ export function change(s, a, user, admin = false) {
       if (a.state === 'Completed') {
         const old = get(s.items, w.investment)
         check(!old.closed)
-        const renewal = w.kind === 'Total' ? w.total : w.kind === 'Principal' ? old.amount : 0
-        const cash = w.total - renewal
+        const { cash, renewal } = split(w)
         if (renewal) capacity(get(s.rounds, w.round), renewal, date)
         if (cash) {
           const ref = reference(s, a.ref)
           check(s.reserves[0].amount >= cash, 'reserve')
           transaction(s, w.owner, renewal ? 'Interest' : 'Withdrawal', cash, w.method, date, old.id, ref)
-          s.reserves.unshift({ date, amount: s.reserves[0].amount - cash })
+          s.reserves.unshift({ date, amount: s.reserves[0].amount - cash, request: w.id, ref })
           w.ref = ref
         }
         if (renewal) {
@@ -260,7 +277,13 @@ export function change(s, a, user, admin = false) {
     actorId: user,
     type: a.type,
     subject,
-    state: ['review', 'payment', 'state'].includes(a.type) ? a.state : '',
+    state: ['review', 'payment', 'state'].includes(a.type)
+      ? a.state
+      : a.type === 'clock'
+        ? a.date
+        : a.type === 'reroute'
+          ? r.id
+          : '',
   })
 }
 function series(s, items) {
@@ -292,13 +315,46 @@ export function view(s, user, admin = false) {
     }
   })
   const active = items.filter((i) => !i.closed)
-  const events = s.events.filter(own)
-  const requests = s.requests.filter(own)
+  const payments = s.payments.filter(own)
+  const requests = s.requests.filter(own).map((w) => {
+    const { cash, renewal } = split(w)
+    const target = get(s.rounds, w.round)
+    const needsRound =
+      !!renewal &&
+      w.status !== 'Completed' &&
+      (!target || status(target, s.date) !== 'Open' || target.target - target.confirmed < renewal)
+    const timeline = [{ date: w.date, status: 'Requested' }]
+    for (const entry of s.audit.filter((a) => a.subject === w.id).reverse()) {
+      if (entry.type === 'review') timeline.push({ date: entry.date, status: entry.state })
+      if (entry.type === 'reroute')
+        timeline.push({ date: entry.date, status: 'Requested', round: entry.state })
+    }
+    if (timeline.at(-1).status !== w.status)
+      timeline.push({ date: w.completed || get(s.items, w.investment)?.closed || w.date, status: w.status })
+    return {
+      ...w,
+      cash,
+      renewal,
+      needsRound,
+      timeline,
+      completed: w.completed || get(s.items, w.investment)?.closed || null,
+    }
+  })
+  const events = s.events.filter(own).map((e) => {
+    const request = requests.find(
+      (w) => w.ref === e.ref || (w.renewed === e.investment && e.type === 'Renewal'),
+    )
+    const payment = payments.find((p) => p.investment === e.investment && e.type === 'Investment')
+    return {
+      ...e,
+      request: request?.id,
+      payment: payment?.id,
+      kind: request?.kind,
+      round: get(items, e.investment)?.round,
+    }
+  })
   const unpaid = requests.filter((w) => w.status !== 'Completed')
-  const cashDue = unpaid.reduce(
-    (n, w) => n + (w.kind === 'Total' ? 0 : w.kind === 'Principal' ? w.interest : w.total),
-    0,
-  )
+  const cashDue = total(unpaid, 'cash')
   const tracking = admin
     ? {
         cashDue,
@@ -328,7 +384,7 @@ export function view(s, user, admin = false) {
     items,
     requests,
     events,
-    payments: s.payments.filter(own),
+    payments,
     rounds: s.rounds.map((r) => ({ ...r, status: status(r, s.date), remaining: r.target - r.confirmed })),
     chart: series(s, items),
     summary: {

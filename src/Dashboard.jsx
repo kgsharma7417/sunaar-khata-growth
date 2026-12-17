@@ -11,6 +11,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { useUI, Link, Tag, Transactions, money, date, Empty, Stats } from './ui'
+import { month } from '../server/finance'
 import { artwork } from './services'
 
 function Portfolio() {
@@ -49,12 +50,12 @@ function Portfolio() {
             <span>{t('Est. accrued interest', 'अनुमानित ब्याज')}</span>
             <strong className="green">
               {!hidden && <TrendingUp size={18} />}
-              {hidden ? '••••' : money(s.interest)}
+              {hidden ? '••••' : money(s.interest, !!(s.interest % 100))}
             </strong>
           </div>
           <div>
             <span>{t('Expected maturity', 'अपेक्षित परिपक्वता')}</span>
-            <strong>{hidden ? '••••' : money(s.expected)}</strong>
+            <strong>{hidden ? '••••' : money(s.expected, !!(s.expected % 100))}</strong>
           </div>
         </div>
         <div className="actions">
@@ -62,10 +63,16 @@ function Portfolio() {
             {t('My investments', 'मेरे निवेश')}
             <ArrowUpRight size={17} />
           </a>
-          <button className="btn" onClick={() => open('choose')}>
-            <ArrowDownToLine size={16} />
-            {t('Withdraw', 'निकासी')}
-          </button>
+          {s.active > s.pending ? (
+            <button className="btn" onClick={() => open('choose')}>
+              <ArrowDownToLine size={16} />
+              {t('Withdraw', 'निकासी')}
+            </button>
+          ) : (
+            <Link to={s.pending ? 'withdrawals' : 'rounds'}>
+              {s.pending ? t('Track requests', 'अनुरोध देखें') : t('View rounds', 'राउंड देखें')}
+            </Link>
+          )}
         </div>
       </div>
     </section>
@@ -144,7 +151,8 @@ export function Chart() {
   const { d, t, hi, hidden } = useUI()
   const [period, setPeriod] = useState(6)
   const [hover, point] = useState(null)
-  const rows = d.chart.slice(-Math.ceil((d.chart.length * period) / 6))
+  const start = month(d.date, -period)
+  const rows = d.chart.filter((row) => row.date >= start)
   const ticks = period === 6 ? 6 : period === 3 ? 6 : 5
   const max = Math.max(400, ...rows.map((r) => r.amount))
   const step =
@@ -153,24 +161,16 @@ export function Chart() {
   const levels = Math.max(4, Math.ceil(max / step))
   const x = (i) => (i * 600) / (rows.length - 1),
     y = (i) => 164 - (rows[i].amount * 164) / (step * levels)
-  const stops = [0]
-  for (let i = 1; i < rows.length; i++)
-    if (rows[i].amount !== rows[i - 1].amount) {
-      const gap = i - stops.at(-1)
-      if (gap > 12) stops.push(i - Math.min(14, Math.round(gap * 0.55)))
-      stops.push(i)
-    }
-  if (stops.at(-1) !== rows.length - 1) stops.push(rows.length - 1)
-  const path = stops.reduce((p, i, k) => {
-    if (!k) return 'M0 ' + y(i)
-    const prev = stops[k - 1],
-      mid = (x(prev) + x(i)) / 2
-    return p + ' C' + mid + ' ' + y(prev) + ' ' + mid + ' ' + y(i) + ' ' + x(i) + ' ' + y(i)
-  }, '')
+  // A contribution changes principal on the day it is confirmed.
+  let path = 'M0 ' + y(0)
+  for (let k = 1; k < rows.length; k++) {
+    if (rows[k].amount !== rows[k - 1].amount) path += ' H' + x(k) + ' V' + y(k)
+  }
+  path += ' H600'
   const format = (n) =>
     n >= 10000000 ? '₹' + Number((n / 10000000).toFixed(2)) + 'L' : n ? '₹' + n / 100000 + 'k' : '₹0'
   const last = rows.length - 1
-  const current = hover ?? last
+  const current = Math.min(hover ?? last, last)
   return (
     <section className="card chart">
       <div className="between">
@@ -247,7 +247,7 @@ export function Chart() {
           />
           {hover != null && (
             <div className="tip" style={{ left: Math.min(85, Math.max(15, x(current) / 6)) + '%' }}>
-              {date(rows[current].date, hi)} · {money(rows[current].amount)}
+              {date(rows[current].date, hi)} · {money(rows[current].amount, !!(rows[current].amount % 100))}
             </div>
           )}
         </div>
@@ -257,7 +257,7 @@ export function Chart() {
 }
 
 export function InvestmentTable({ items, home = false }) {
-  const { t, hi, open, admin, hidden } = useUI()
+  const { t, hi, open, admin, hidden, d } = useUI()
   return (
     <section className="card tableCard">
       {home && (
@@ -278,7 +278,7 @@ export function InvestmentTable({ items, home = false }) {
                 {[
                   t('Investment ID', 'निवेश आईडी'),
                   t('Principal', 'मूलधन'),
-                  t('Est. interest', 'अनुमानित ब्याज'),
+                  t('Interest', 'ब्याज'),
                   t('Maturity date', 'परिपक्वता तिथि'),
                   t('Status', 'स्थिति'),
                   '',
@@ -292,15 +292,26 @@ export function InvestmentTable({ items, home = false }) {
                 <tr key={i.id} onClick={() => open('item', i)}>
                   <td>
                     <button className="plain">{i.id}</button>
-                    <small>{admin ? i.name : date(i.date, hi)}</small>
+                    <small>{admin ? i.owner + ' · ' + i.name : date(i.date, hi)}</small>
                   </td>
-                  <td>{hidden && home ? '••••' : money(i.amount, !!(i.amount % 100))}</td>
-                  <td className="green">
-                    {hidden && home ? '••••' : i.closed ? '—' : money(i.interest, true)}
+                  <td data-label={t('Principal', 'मूलधन')}>
+                    {hidden && home ? '••••' : money(i.amount, !!(i.amount % 100))}
                   </td>
-                  <td>{date(i.maturity, hi)}</td>
+                  <td className="green" data-label={t('Interest', 'ब्याज')}>
+                    {hidden && home
+                      ? '••••'
+                      : money(i.closed ? i.paid + (i.reinvested || 0) : i.interest, true)}
+                    {i.closed && (
+                      <small>{i.reinvested ? t('Renewed', 'नवीनीकरण') : t('Paid', 'भुगतान')}</small>
+                    )}
+                  </td>
+                  <td data-label={t('Maturity', 'परिपक्वता')}>{date(i.maturity, hi)}</td>
                   <td>
-                    <Tag value={i.status} />
+                    <Tag
+                      value={
+                        i.request ? d.requests.find((w) => w.id === i.request)?.status || i.status : i.status
+                      }
+                    />
                   </td>
                   <td>
                     <ChevronRight size={17} />

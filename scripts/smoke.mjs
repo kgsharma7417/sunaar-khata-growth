@@ -1,6 +1,6 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 mkdirSync('.demo', { recursive: true })
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
 try {
@@ -76,12 +76,36 @@ try {
   await click('New request')
   await page.locator('dialog .btn').first().click()
   await confirm()
-  await page.getByText('Requested', { exact: true }).waitFor()
+  await page.locator('.withdrawEntry .tag').filter({ hasText: 'Requested' }).waitFor()
   await go('investments')
   await page.locator('tbody button').first().click()
   await click('Certificate')
   await page.getByText('Verification ID').waitFor()
+  const pdf = await page.pdf({ format: 'A4' })
+  assert.ok(pdf.length > 5000)
+  assert.equal(
+    (pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length,
+    1,
+    'Certificate print pages',
+  )
   await page.keyboard.press('Escape')
+  await go('transactions')
+  await page.locator('.ledgerFilters select').selectOption('Withdrawal')
+  assert.equal(await page.locator('.txn').count(), 1)
+  const dates = page.locator('.ledgerFilters input[type=date]')
+  await dates.first().fill('2027-08-24')
+  await dates.last().fill('2027-08-23')
+  await page.getByRole('alert').waitFor()
+  await dates.last().fill('2027-08-24')
+  assert.equal(await page.locator('.txn').count(), 1)
+  const file = page.waitForEvent('download')
+  await click('Export CSV')
+  const csv = readFileSync(await (await file).path(), 'utf8')
+  assert.equal(csv.split('\r\n').length, 2)
+  assert.ok(csv.includes('10266.58') && csv.includes('SK-WD-001'))
+  await click('Clear filters')
+  await page.locator('.ledgerFilters input[type=search]').fill('sk-inv-002')
+  assert.equal(await page.locator('.txn').count(), 2)
   for (const path of ['learn', 'calculator']) {
     await page.goto(base + '#' + path)
     const result = page.locator('output')
@@ -103,6 +127,13 @@ try {
     await click('Reset')
     assert.equal(await result.textContent(), '₹11,200.00')
   }
+  await page.context().setOffline(true)
+  try {
+    await page.locator('input[name=principal]').fill('5000')
+    assert.equal(await page.locator('output').textContent(), '₹5,600.00')
+  } finally {
+    await page.context().setOffline(false)
+  }
   await go('profile')
   await page.locator('input[type=checkbox]').check()
   await page.locator('[name=nominee]').fill('Demo Person')
@@ -111,6 +142,12 @@ try {
   await click('Save profile')
   await page.locator('.toast').waitFor()
   await go('dashboard')
+  await page.getByLabel('Toggle amounts').click()
+  assert.equal(await page.locator('.portfolio h1').textContent(), '₹ ••••••')
+  await page.getByLabel('Toggle amounts').click()
+  await page.getByLabel('Period', { exact: true }).selectOption('1')
+  await page.locator('.hit').hover()
+  await page.locator('.tip').waitFor()
   await page.setViewportSize({ width: 390, height: 900 })
   await page.waitForTimeout(400)
   await page.screenshot({ path: '.demo/test390.png' })
@@ -132,9 +169,51 @@ try {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
     assert.ok(!overflow, 'Mobile overflow on ' + key)
   }
+  await go('investments')
+  assert.equal(await page.locator('.tableScroll').evaluate((el) => el.scrollWidth <= el.clientWidth), true)
+  await page.locator('tbody button').first().click()
+  await page.locator('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  await go('transactions')
+  await page.locator('.ledgerFilters input[type=search]').fill('निकासी')
+  assert.equal(await page.locator('.txn').count(), 1)
   assert.deepEqual(errors, [])
+  const parallel = await browser.newContext()
+  const first = await parallel.newPage()
+  const second = await parallel.newPage()
+  first.setDefaultTimeout(10000)
+  second.setDefaultTimeout(10000)
+  await first.goto(base)
+  await first.getByText('Explore investor demo').click()
+  await first.locator('.portfolio').waitFor()
+  await first.getByText('Withdraw', { exact: true }).click()
+  await first.locator('.chooseItem').first().click()
+  await second.goto(base + '#profile')
+  await second.locator('[name=name]').fill('Updated Investor')
+  await second.getByText('Save profile').click()
+  await second.locator('.toast').waitFor()
+  await first.getByText('Confirm simulation').click()
+  await first.getByText(/Records changed/).waitFor()
+  await first.getByText('Welcome back, Updated').waitFor()
+  await first.goto(base + '#withdrawals')
+  await first.locator('.withdrawEntry').first().waitFor()
+  assert.equal(await first.locator('.withdrawEntry').count(), 1)
+  await first.context().setOffline(true)
+  await first.getByText(/Updates paused/).waitFor()
+  await first.context().setOffline(false)
+  await first.getByText(/Updates paused/).waitFor({ state: 'detached' })
+  await first.route('**/api/demo', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await route.continue()
+  })
+  await first.goto(base + '#rounds')
+  await first.goto(base + '#investments')
+  await first.locator('tbody button').first().waitFor()
+  await first.waitForLoadState('networkidle')
+  assert.ok(first.url().endsWith('#investments'))
+  await parallel.close()
   console.log(
-    'Local investor, superadmin sign-in page, calculator, certificate, Hindi and mobile checks passed.',
+    'Local investor, superadmin sign-in page, calculator, certificate, Hindi, mobile, stale confirmation, reconnect and slow navigation checks passed.',
   )
 } finally {
   await browser.close()

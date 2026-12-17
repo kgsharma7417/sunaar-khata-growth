@@ -15,7 +15,7 @@ import {
   FileCheck2,
   Plus,
 } from 'lucide-react'
-import { useUI, Link, Row, Transactions, date, money, Empty } from './ui'
+import { useUI, Link, Tag, Row, Transactions, date, money, Empty } from './ui'
 import { Chart, InvestmentTable, RoundCard } from './Dashboard'
 import './admin.css'
 
@@ -106,6 +106,96 @@ export function Investors() {
     </>
   )
 }
+export const nextStage = {
+  Requested: 'Under review',
+  'Under review': 'Approved',
+  Approved: 'Processing',
+  Processing: 'Completed',
+  Failed: 'Processing',
+}
+
+export function ReviewActions({ w }) {
+  const { t, tr, open } = useUI()
+  const next = nextStage[w.status]
+  if (!next || w.needsRound) return null
+  return (
+    <div className="actions">
+      <button className="btn" onClick={() => open('review', w, next)}>
+        {next === 'Completed'
+          ? t('Mark completed', 'भुगतान पूरा करें')
+          : w.status === 'Failed'
+            ? t('Retry payout', 'फिर से भुगतान करें')
+            : tr(next)}
+        <ChevronRight size={15} />
+      </button>
+      {w.status === 'Processing' && (
+        <button className="btn" onClick={() => open('review', w, 'Failed')}>
+          {t('Mark failed', 'विफल')}
+        </button>
+      )}
+    </div>
+  )
+}
+export function PaymentActions({ p }) {
+  const { open, t } = useUI()
+  return (
+    <>
+      <button className="btn" onClick={() => open('payment', p, 'Rejected')}>
+        {t('Reject', 'अस्वीकार')}
+      </button>
+      <button className="btn primary" onClick={() => open('payment', p, 'Confirmed')}>
+        {t('Verify & confirm', 'जाँच कर पुष्टि करें')}
+      </button>
+    </>
+  )
+}
+function Queue() {
+  const { d, open, t, tr, hi } = useUI()
+  const pending = [
+    ...d.requests.filter((w) => w.status !== 'Completed'),
+    ...d.payments.filter((p) => p.status === 'Pending'),
+  ].sort((a, b) => a.date.localeCompare(b.date))
+  if (!pending.length) return null
+  return (
+    <section className="card workQueue">
+      <div className="between adminTools">
+        <h2>
+          {t('Awaiting action', 'कार्रवाई बाकी')} <span className="count">{pending.length}</span>
+        </h2>
+        <div className="actions">
+          <Link to="admin-payments">{t('Payments', 'भुगतान')}</Link>
+          <Link to="admin-withdrawals">{t('Withdrawals', 'निकासी')}</Link>
+        </div>
+      </div>
+      {pending.slice(0, 4).map((row) => (
+        <div className="queueRow" key={row.id}>
+          <div>
+            <b>
+              {d.users.find((u) => u.id === row.owner)?.name} · {row.owner}
+            </b>
+            <small>
+              {row.id} · {date(row.date, hi)}
+            </small>
+          </div>
+          <div>
+            <b>{money(row.total ?? row.amount, true)}</b>
+            <small>{row.kind ? tr(row.kind) : t('Payment', 'भुगतान')}</small>
+          </div>
+          <Tag value={row.status} />
+          {row.needsRound ? (
+            <small>{t('Waiting for investor', 'निवेशक का इंतज़ार')}</small>
+          ) : row.kind ? (
+            <ReviewActions w={row} />
+          ) : (
+            <div className="actions">
+              <PaymentActions p={row} />
+            </div>
+          )}
+        </div>
+      ))}
+    </section>
+  )
+}
 export default function Admin() {
   const { d, t, hi, open, run, busy } = useUI()
   const s = d.summary,
@@ -171,6 +261,10 @@ export default function Admin() {
             <CalendarDays size={16} />
             {date(d.date, hi)}
           </button>
+          <button className="btn" onClick={() => open('choose')}>
+            <ArrowDownToLine size={16} />
+            {t('Shop settlement', 'दुकान से निपटान')}
+          </button>
           <button className="btn primary" onClick={() => open('round')}>
             <Plus size={16} />
             {t('New round', 'नया राउंड')}
@@ -192,6 +286,7 @@ export default function Admin() {
           </a>
         ))}
       </div>
+      <Queue />
       <div className="dashboard">
         <Chart />
         <section className="card tasklist">

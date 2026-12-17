@@ -56,6 +56,7 @@ export const words = {
   reserve: 'रिज़र्व',
   clock: 'तारीख़',
   settle: 'निपटान',
+  reroute: 'नवीनीकरण राउंड बदला',
   verify: 'सत्यापन',
   registration: 'पंजीकरण',
   Admin: 'प्रशासक',
@@ -127,7 +128,7 @@ export function Row({ label, children }) {
   )
 }
 export function Transactions({ events, short = false }) {
-  const { t, tr, hi, open } = useUI()
+  const { t, tr, hi, open, admin, d } = useUI()
   return (
     <div className="transactions">
       {events.length === 0 && <Empty />}
@@ -148,17 +149,22 @@ export function Transactions({ events, short = false }) {
             </span>
             <span className="grow">
               <b>
-                {tr(e.type)}
+                {tr(e.kind === 'Settlement' ? 'Settlement' : e.type)}
                 {short && e.type === 'Investment' ? t(' confirmed', ' की पुष्टि') : ''}
               </b>
               <small>
                 {date(e.date, hi)}
                 {!short ? ' · ' + e.id + ' · ' + tr(e.method) : ''}
               </small>
+              {!short && admin && (
+                <small>
+                  {e.owner} · {d.users.find((u) => u.id === e.owner)?.name}
+                </small>
+              )}
             </span>
             <span className={'end ' + (debit ? '' : 'green')}>
               <b>
-                {debit ? '−' : '+'}
+                {e.type === 'Renewal' ? '' : debit ? '−' : '+'}
                 {money(e.amount, !!(e.amount % 100))}
               </b>
               {!short && <small>{e.investment}</small>}

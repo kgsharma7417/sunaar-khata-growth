@@ -161,3 +161,92 @@ for (const kind of ['Principal', 'Total'])
     assert.equal(old.reinvested, kind === 'Total' ? 360000 : 0)
     assert.equal(old.closed, s.date)
   })
+
+test('a shop settlement records the actual payout once, including a failed attempt and retry', () => {
+  const s = seed()
+  const item = s.items.find((i) => i.id === 'SK-INV-007')
+  const settle = (investment) => action(s, { type: 'settle', investment, method: 'Bank transfer' }, true)
+  assert.throws(() => settle('SK-INV-009'), /undecided/)
+  settle(item.id)
+  const w = s.requests[0]
+  assert.equal(w.rate, 12)
+  assert.equal(w.interest, 24986)
+  const review = (state, ref) => action(s, { type: 'review', id: w.id, state, ref }, true)
+  const originalCount = s.events.length
+  for (const state of ['Under review', 'Approved', 'Processing', 'Failed', 'Processing']) review(state)
+  action(s, { type: 'reserve', amount: 0 }, true)
+  assert.throws(() => review('Completed', 'PAY-OK'), /reserve/)
+  assert.equal(s.events.length, originalCount)
+  assert.equal(item.closed, undefined)
+  action(s, { type: 'reserve', amount: 30000 }, true)
+  assert.throws(() => review('Completed', s.events[0].ref), /duplicate/)
+  action(s, { type: 'clock', date: '2027-09-23' }, true)
+  review('Completed', 'PAY-OK')
+  assert.throws(() => review('Completed', 'PAY-AGAIN'))
+  const v = view(s, owner)
+  assert.equal(s.events.length, originalCount + 1)
+  assert.equal(s.reserves[0].amount, 3000000 - w.total)
+  assert.equal(v.events[0].kind, 'Settlement')
+  assert.equal(v.events[0].request, w.id)
+  assert.equal(v.events[0].amount, 2024986)
+  assert.equal(v.requests[0].completed, '2027-09-23')
+  assert.equal(v.requests[0].cash, w.total)
+  assert.deepEqual(
+    v.requests[0].timeline.map((step) => step.status),
+    ['Requested', 'Under review', 'Approved', 'Processing', 'Failed', 'Processing', 'Completed'],
+  )
+  assert.equal(v.items.find((i) => i.id === item.id).status, 'Completed')
+  assert.equal(
+    view(s, 'SK-102').events.some((e) => e.request === w.id),
+    false,
+  )
+})
+
+test('rejection leaves funding, principal and receipt count unchanged', () => {
+  const s = seed()
+  const prev = view(s, owner)
+  send(s, 2000, 'DEMO-REJECT')
+  action(s, { type: 'payment', id: s.payments[0].id, state: 'Rejected' }, true)
+  assert.equal(s.payments[0].reviewed, s.date)
+  assert.throws(() => approve(s, s.payments[0].id))
+  const next = view(s, owner)
+  assert.deepEqual(next.summary, prev.summary)
+  assert.deepEqual(next.events, prev.events)
+  assert.deepEqual(next.rounds, prev.rounds)
+})
+
+for (const kind of ['Principal', 'Total'])
+  test(kind + ' renewal can restart review after its original round closes', () => {
+    const s = seed()
+    const old = s.items.find((i) => i.id === 'SK-INV-001')
+    action(s, { type: 'clock', date: old.maturity }, true)
+    const create = () => action(s, { type: 'round', amount: '50000', start: s.date, end: s.date }, true)
+    create()
+    request(s, old, kind)
+    const w = s.requests[0]
+    action(s, { type: 'review', state: 'Under review', id: w.id }, true)
+    const first = w.round
+    create()
+    const actionData = { type: 'reroute', id: w.id, round: s.rounds[0].id }
+    assert.throws(() => action(s, actionData))
+    action(s, { type: 'state', round: first, state: 'Closed' }, true)
+    assert.equal(view(s, owner).requests[0].needsRound, true)
+    assert.throws(() => change(s, { ...actionData, revision: s.revision }, 'SK-102'))
+    action(s, actionData)
+    assert.equal(w.status, 'Requested')
+    assert.equal(w.round, s.rounds[0].id)
+    assert.equal(view(s, owner).requests[0].needsRound, false)
+    const initial = s.reserves[0].amount
+    finish(s)
+    const investor = view(s, owner)
+    const row = investor.requests[0]
+    assert.equal(row.renewal, kind === 'Total' ? 3360000 : 3000000)
+    assert.equal(row.cash, kind === 'Total' ? 0 : 360000)
+    assert.equal(initial - s.reserves[0].amount, row.cash)
+    const linked = investor.events.filter((e) => e.request === w.id)
+    assert.equal(linked.length, kind === 'Total' ? 1 : 2)
+    assert.equal(
+      linked.reduce((total, e) => total + e.amount, 0),
+      w.total,
+    )
+  })

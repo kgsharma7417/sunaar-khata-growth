@@ -33,6 +33,7 @@ import Dashboard from './Dashboard'
 import Pages from './Pages'
 import Dialogs from './Dialogs'
 import './readability.css'
+import './ledger.css'
 
 const investor = [
   ['dashboard', LayoutDashboard, 'Dashboard', 'डैशबोर्ड'],
@@ -70,7 +71,10 @@ const errors = {
     'Use 4–45 letters, numbers, underscores or hyphens.',
     '4–45 अक्षर, अंक, अंडरस्कोर या हाइफ़न इस्तेमाल करें।',
   ],
-  stale: ['Records changed. Refresh and try again.', 'रिकॉर्ड बदले हैं। पेज फिर से खोलें।'],
+  stale: [
+    'Records changed. Review the latest details before confirming again.',
+    'रिकॉर्ड बदल गए हैं। फिर से पुष्टि से पहले नई जानकारी जाँच लें।',
+  ],
   reserve: ['Insufficient demo reserve.', 'डेमो रिज़र्व अपर्याप्त है।'],
   unavailable: ['This round is unavailable.', 'यह राउंड उपलब्ध नहीं है।'],
   undecided: ['This rule is still under review.', 'इस नियम पर निर्णय बाकी है।'],
@@ -98,6 +102,8 @@ function App() {
   const [seen, mark] = useState(Number(localStorage.getItem('seen') ?? -1))
   const [popover, drop] = useState('')
   const seq = useRef(0)
+  const [syncFailed, setSyncFailed] = useState(false)
+  const [lastChange, announce] = useState('')
   const nav = admin ? management : investor
   const current = nav.find((n) => n[0] === page) || nav[0]
   useEffect(() => {
@@ -110,7 +116,7 @@ function App() {
   const open = (type, item, extra) => {
     warn('')
     drop('')
-    show({ type, item, extra })
+    show({ type, item, extra, revision: d.revision })
     if (type === 'alerts') {
       mark(d.revision)
       localStorage.setItem('seen', d.revision)
@@ -123,16 +129,36 @@ function App() {
     warn('')
     lock(true)
     try {
-      const result = await api({ admin, revision: d?.revision, ...action })
+      const result = await api({
+        admin,
+        viewer: d?.profile.id,
+        revision: dialog?.revision ?? d?.revision,
+        ...action,
+      })
       if (n !== seq.current) return
       setData(result)
+      setSyncFailed(false)
       if (action.type !== 'load') {
         close()
+        announce(
+          action.type === 'review' && action.state === 'Completed'
+            ? t('Completed · View transactions', 'पूरा हुआ · लेनदेन देखें')
+            : action.type === 'payment' && action.state === 'Confirmed'
+              ? t('Confirmed · View transactions', 'पुष्टि हुई · लेनदेन देखें')
+              : '',
+        )
+        localStorage.setItem('ledgerChanged', String(Date.now()))
         flash(true)
         setTimeout(() => flash(false), 2500)
       }
     } catch (e) {
       if (n !== seq.current) return
+      if (e.message === 'stale') {
+        close()
+        await run({ type: 'load' })
+        fail(e)
+        return
+      }
       if (e.message === 'login') {
         await logout().catch(() => {})
         login(false)
@@ -163,6 +189,7 @@ function App() {
       }
     }).catch(() => warn('Cannot connect. Check the demo server and Firebase configuration.'))
     const move = () => {
+      flash(false)
       restrict(false)
       navigate(route())
       close()
@@ -185,7 +212,51 @@ function App() {
   }, [])
   useEffect(() => {
     if (session && !publicPage) run({ type: 'load' })
+    else {
+      ++seq.current
+      lock(false)
+    }
   }, [session, page])
+  // Read-only refreshes never retry a financial action or replace a confirmation in progress.
+  useEffect(() => {
+    if (!session || publicPage || busy || !d || d.admin !== admin || dialog || restricted) return
+    let alive = true,
+      checking = false
+    const refresh = async () => {
+      if (document.hidden || checking) return
+      checking = true
+      const version = seq.current
+      try {
+        const result = await api({ type: 'load', admin, since: d.revision, viewer: d.profile.id })
+        if (!alive || version !== seq.current) return
+        setSyncFailed(false)
+        if (!result.unchanged) setData(result)
+      } catch (e) {
+        if (alive && version === seq.current) {
+          if (['login', 'denied'].includes(e.message)) run({ type: 'load' })
+          else setSyncFailed(true)
+        }
+      } finally {
+        checking = false
+      }
+    }
+    const receive = (e) => {
+      if (e.key === 'ledgerChanged') refresh()
+    }
+    const timer = setInterval(refresh, 5000)
+    window.addEventListener('storage', receive)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      alive = false
+      clearInterval(timer)
+      window.removeEventListener('storage', receive)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('online', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [session, page, busy, d, dialog, restricted])
   useEffect(() => {
     document.documentElement.lang = hi ? 'hi' : 'en'
     localStorage.setItem('lang', hi ? 'hi' : 'en')
@@ -208,7 +279,14 @@ function App() {
   }
   async function signOut() {
     ++seq.current
-    await logout().catch(fail)
+    lock(true)
+    try {
+      await logout()
+    } catch (e) {
+      lock(false)
+      fail(e)
+      return false
+    }
     login(false)
     setData(null)
     close()
@@ -218,6 +296,7 @@ function App() {
     restrict(false)
     lock(false)
     location.hash = 'home'
+    return true
   }
   if (publicPage || session === false)
     return (
@@ -237,11 +316,11 @@ function App() {
               'इस पेज के लिए मालिक के सत्यापित खाते से लॉगिन करें।',
             )}
           </p>
+          {error && <p role="alert">{error}</p>}
           <button
             className="btn primary"
             onClick={async () => {
-              await signOut()
-              location.hash = 'admin'
+              if (await signOut()) location.hash = 'admin'
             }}
           >
             {t('Switch account', 'खाता बदलें')}
@@ -296,6 +375,12 @@ function App() {
                 >
                   <Icon size={19} />
                   {t(en, h)}
+                  {key === 'admin-withdrawals' && d.summary.pending > 0 && (
+                    <span className="count">{d.summary.pending}</span>
+                  )}
+                  {key === 'admin-payments' && d.tracking.approvals > 0 && (
+                    <span className="count">{d.tracking.approvals}</span>
+                  )}
                   {key === 'rounds' && d.rounds.some((r) => r.status === 'Open') && <i className="live" />}
                 </a>
               </div>
@@ -373,10 +458,14 @@ function App() {
               )}
             </div>
           </header>
-          <main key={page}>
-            {error && !dialog && (
+          <main key={page + d.profile.id}>
+            {(error || syncFailed) && !dialog && (
               <div className="between notice" role="alert">
-                {error}
+                {error ||
+                  t(
+                    'Updates paused. Showing the last saved records.',
+                    'अपडेट रुके हैं। पिछला रिकॉर्ड दिखाया जा रहा है।',
+                  )}
                 <button className="textLink" disabled={busy} onClick={() => run({ type: 'load' })}>
                   {t('Refresh', 'रीफ़्रेश')}
                 </button>
@@ -395,7 +484,11 @@ function App() {
         {dialog && <Dialogs key={dialog.type} {...dialog} />}
         {notice && (
           <div role="status" className="toast">
-            {t('Demo record saved', 'डेमो रिकॉर्ड सेव हुआ')}
+            {lastChange ? (
+              <a href="#admin-transactions">{lastChange} ↗</a>
+            ) : (
+              t('Demo record saved', 'डेमो रिकॉर्ड सेव हुआ')
+            )}
           </div>
         )}
       </div>

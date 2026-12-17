@@ -5,6 +5,7 @@ import { InvestmentTable } from './Dashboard'
 
 function Investment({ i, certificate }) {
   const { t, d, admin, hi, tr, open } = useUI()
+  const request = d.requests.find((w) => w.investment === i.id)
   const current = d.users?.find((u) => u.id === i.owner) || d.profile
   return (
     <div className="stack">
@@ -33,7 +34,20 @@ function Investment({ i, certificate }) {
         <Row label={t('Early withdrawal', 'समय से पहले निकासी')}>
           {t('0% before 1 month, then 7% p.a.', 'एक महीने से पहले 0%, फिर 7% वार्षिक')}
         </Row>
-        <Row label={t('Expected at maturity', 'अनुमानित परिपक्वता')}>{money(i.expected, true)}</Row>
+        {request ? (
+          <>
+            <Row label={tr(request.kind) + ' · ' + request.id}>{tr(request.status)}</Row>
+            <Row label={t('Cash payout', 'नकद भुगतान')}>{money(request.cash, true)}</Row>
+            {!!request.renewal && (
+              <Row label={t('Renewal', 'नवीनीकरण')}>
+                {money(request.renewal, true)} {request.renewed}
+              </Row>
+            )}
+            {i.closed && <Row label={t('Closed on', 'समापन')}>{date(i.closed, hi)}</Row>}
+          </>
+        ) : (
+          <Row label={t('Expected at maturity', 'अनुमानित परिपक्वता')}>{money(i.expected, true)}</Row>
+        )}
         <Row
           label={
             i.closed ? t('Interest paid', 'भुगतान किया गया ब्याज') : t('Estimated interest', 'अनुमानित ब्याज')
@@ -76,7 +90,9 @@ function Investment({ i, certificate }) {
               {i.request} <ChevronRight size={16} />
             </a>
           )}
-          <Transactions events={d.events.filter((e) => e.investment === i.id)} />
+          <Transactions
+            events={d.events.filter((e) => e.investment === i.id || (request && e.request === request.id))}
+          />
         </>
       )}
     </div>
@@ -96,7 +112,11 @@ function Print() {
 export default function Dialogs({ type, item: i, extra }) {
   const { d, t, tr, hi, close, open, run, error, busy, admin } = useUI()
   const [kind, choose] = useState('Full')
+  const [start, setStart] = useState(d.date)
+  const [query, search] = useState('')
+  const nextDate = new Date(Date.parse(d.date) + 86400000).toISOString().slice(0, 10)
   const titles = {
+    reroute: t('Change renewal round', 'नवीनीकरण राउंड बदलें'),
     choose: t('Select an investment', 'निवेश चुनें'),
     item: i?.id,
     certificate: i?.id,
@@ -136,10 +156,19 @@ export default function Dialogs({ type, item: i, extra }) {
       />
     </label>
   )
-  const day = (name, label) => (
+  const day = (name, label, min = d.date) => (
     <label>
       {label}
-      <input required type="date" min={d.date} max="2099-12-31" defaultValue={d.date} name={name} />
+      <input
+        required
+        type="date"
+        min={min}
+        max="2099-12-31"
+        defaultValue={min}
+        name={name}
+        key={min}
+        onChange={name === 'start' ? (e) => setStart(e.target.value) : undefined}
+      />
     </label>
   )
   switch (type) {
@@ -157,7 +186,7 @@ export default function Dialogs({ type, item: i, extra }) {
           {d.rounds
             .filter((r) => r.status === 'Open')
             .map((r) => (
-              <a key={r.id} href={admin ? '#admin-rounds' : '#rounds'}>
+              <a key={r.id} onClick={close} href={admin ? '#admin-rounds' : '#rounds'}>
                 <Row label={r.id}>
                   {t('Open', 'खुला')} · {money(r.remaining)}
                 </Row>
@@ -178,7 +207,12 @@ export default function Dialogs({ type, item: i, extra }) {
       )
       break
     case 'choose': {
-      const items = d.items.filter((i) => !i.closed && !i.request)
+      const items = d.items.filter(
+        (i) =>
+          !i.closed &&
+          !i.request &&
+          [i.name, i.id, i.owner].some((v) => v.toLowerCase().includes(query.toLowerCase().trim())),
+      )
       body = (
         <div className="stack">
           <p>
@@ -187,10 +221,31 @@ export default function Dialogs({ type, item: i, extra }) {
               'एक पूरा निवेश चुनें। बाकी निवेश चालू रहेंगे।',
             )}
           </p>
+          {admin && (
+            <input
+              type="search"
+              placeholder={t('Search investor or investment', 'निवेशक या निवेश खोजें')}
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+          )}
           {!items.length && <Empty />}
           {items.map((x) => (
-            <button key={x.id} className="btn between" onClick={() => open('withdraw', x)}>
-              <span>{x.id}</span>
+            <button
+              key={x.id}
+              className="btn between chooseItem"
+              disabled={admin && x.settlement.rate === null}
+              onClick={() => open(admin ? 'settle' : 'withdraw', x)}
+            >
+              <span>
+                {x.id}
+                {admin && (
+                  <small>
+                    {x.owner} · {x.name}
+                    {x.settlement.rate === null && t(' · First month', ' · पहला महीना')}
+                  </small>
+                )}
+              </span>
               {money(x.amount, true)}
               <ChevronRight size={16} />
             </button>
@@ -203,14 +258,28 @@ export default function Dialogs({ type, item: i, extra }) {
     case 'certificate':
       body = <Investment i={i} certificate={type === 'certificate'} />
       break
-    case 'receipt':
+    case 'receipt': {
+      const w = d.requests.find((w) => w.id === i.request)
       body = (
         <div className="stack">
           <h2 className="gold">Sunaar Khata · DEMO</h2>
           <div>
             <Row label={i.id}>{date(i.date, hi)}</Row>
             <Row label={i.owner}>{i.investment}</Row>
-            <Row label={tr(i.type)}>{money(i.amount, true)}</Row>
+            {i.payment && <Row label={t('Payment ID', 'भुगतान आईडी')}>{i.payment}</Row>}
+            {w && (
+              <>
+                <Row label={tr(w.kind)}>
+                  {w.id} · {tr(w.status)}
+                </Row>
+                <Row label={t('Principal', 'मूलधन')}>{money(w.total - w.interest, true)}</Row>
+                <Row label={t('Interest', 'ब्याज') + ' · ' + w.rate + '%'}>{money(w.interest, true)}</Row>
+                {w.renewed && <Row label={t('Renewed investment', 'नया निवेश')}>{w.renewed}</Row>}
+              </>
+            )}
+            <Row label={tr(i.type)}>
+              <span className="green">{money(i.amount, true)}</span>
+            </Row>
             <Row label={tr(i.method)}>{i.ref}</Row>
           </div>
           <Demo />
@@ -218,13 +287,14 @@ export default function Dialogs({ type, item: i, extra }) {
         </div>
       )
       break
+    }
     case 'round':
       action = { type }
       body = (
         <>
           {amount}
           {day('start', t('Opening date', 'शुरुआत'))}
-          {day('end', t('Closing date', 'अंत'))}
+          {day('end', t('Closing date', 'अंत'), start || d.date)}
         </>
       )
       break
@@ -242,7 +312,7 @@ export default function Dialogs({ type, item: i, extra }) {
               'परिपक्वता जाँचने के लिए आगे की तारीख चुनें। यह घड़ी केवल आगे बढ़ती है।',
             )}
           </p>
-          {day('date', t('New date', 'नई तारीख'))}
+          {day('date', t('New date', 'नई तारीख'), nextDate)}
         </>
       )
       break
@@ -263,9 +333,21 @@ export default function Dialogs({ type, item: i, extra }) {
           <div>
             <Row label={i.id}>{tr(extra)}</Row>
             <Row label={i.owner}>{i.investment || i.round}</Row>
-            <Row label={tr(i.method)}>
-              {money(i.kind === 'Principal' ? i.interest : (i.amount ?? i.total), true)}
-            </Row>
+            {i.kind ? (
+              <>
+                <Row label={t('Cash payout', 'नकद भुगतान') + ' · ' + tr(i.method)}>{money(i.cash, true)}</Row>
+                {!!i.renewal && (
+                  <Row label={t('Renewal', 'नवीनीकरण') + ' · ' + i.round}>{money(i.renewal, true)}</Row>
+                )}
+                {extra === 'Completed' && i.cash > 0 && (
+                  <Row label={t('Reserve after payout', 'भुगतान के बाद रिज़र्व')}>
+                    {money(d.reserves[0].amount - i.cash, true)}
+                  </Row>
+                )}
+              </>
+            ) : (
+              <Row label={tr(i.method)}>{money(i.amount, true)}</Row>
+            )}
             {i.ref && <Row label={t('Reference', 'संदर्भ')}>{i.ref}</Row>}
             {i.kind && <Row label={t('Instruction', 'निर्देश')}>{tr(i.kind)}</Row>}
           </div>
@@ -297,6 +379,36 @@ export default function Dialogs({ type, item: i, extra }) {
         </>
       )
       break
+    case 'reroute': {
+      action = { type, id: i.id }
+      const available = d.rounds.filter((r) => r.status === 'Open' && r.remaining >= i.renewal)
+      blocked = !available.length
+      body = blocked ? (
+        <p>{t('No eligible open round.', 'पर्याप्त सीमा वाला राउंड उपलब्ध नहीं है।')}</p>
+      ) : (
+        <>
+          <Row label={i.id}>{money(i.renewal, true)}</Row>
+          <label>
+            {t('New round', 'नया राउंड')}
+            <select name="round">
+              {available.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <input required type="checkbox" />
+            {t(
+              'I agree to restart review in this round. The original amounts and interest cutoff stay the same.',
+              'मैं नए राउंड में फिर से जाँच के लिए सहमत हूँ। राशि और ब्याज की अंतिम तारीख वही रहेंगी।',
+            )}
+          </label>
+        </>
+      )
+      break
+    }
     case 'settle':
     case 'withdraw': {
       const shop = type === 'settle'
@@ -342,6 +454,16 @@ export default function Dialogs({ type, item: i, extra }) {
               </select>
             </label>
           )}
+          {kind !== 'Full' && (
+            <div key={kind} className="stack">
+              <Row label={t('Cash payout', 'नकद भुगतान')}>
+                {money(kind === 'Principal' ? q.interest : 0, true)}
+              </Row>
+              <Row label={t('Renewal', 'नवीनीकरण')}>
+                {money(kind === 'Principal' ? i.amount : q.total, true)}
+              </Row>
+            </div>
+          )}
           {kind !== 'Full' &&
             (options.length ? (
               <>
@@ -356,7 +478,7 @@ export default function Dialogs({ type, item: i, extra }) {
                   </select>
                 </label>
                 <label>
-                  <input type="checkbox" required />
+                  <input key={kind} type="checkbox" required />
                   {t(
                     'I consent to a new 12-month demo investment at 12% p.a.',
                     'मैं 12% वार्षिक पर 12 महीने के नए डेमो निवेश के लिए सहमत हूँ।',

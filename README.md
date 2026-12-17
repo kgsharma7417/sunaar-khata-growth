@@ -21,9 +21,15 @@ Set the server-only `SUPERADMIN_EMAIL` in `.env.local` to a single owner email a
 
 1. From **Explore investor demo**, in **Funding Rounds**, record a simulated payment with a unique reference such as `TEST-9001`. Sign in as the verified owner and open **Superadmin → Payments** to confirm or reject it. Confirmation marks the simulated receipt date and rechecks the limit.
 2. In **My Investments**, open the investment, print its draft certificate or request full withdrawal. Complete each stage in **Superadmin → Withdrawals**. A simulated payout requires a sufficient reserve and a new reference. Reserve balances are recorded separately.
-3. To test renewal, advance the admin demo clock to a maturity date. Create a funding round with enough room, switch back to the investor, and choose renewal from the mature investment. An approved renewal issues a new ID. If capacity changes while a renewal is pending, completion is blocked pending manual policy review.
+3. To test renewal, advance the admin demo clock to a maturity date. Create a funding round with enough room, switch back to the investor, and choose renewal from the mature investment. An approved renewal issues a new ID. If the chosen round closes or loses capacity before completion, only the investor can choose a replacement round and consent to restarting review. The demo preserves the original amounts and cutoff date. This fallback is provisional.
 4. **Admin overview** tracks total principal, reserves after pending requests, interest liability, upcoming maturities and open funding. Search investors by test email, name or ID. Use the other screens to review individual payment references, withdrawals, investment history and audit entries.
 5. **Calculator** uses the shared proportional-month formula locally. All ledger and settlement calculations run on the server. **Reports & Audit** includes a one-year profit and loss illustration and JSON report exports in paise.
+6. On **Admin overview**, use **Shop settlement** to select an eligible investment. Use **Awaiting action** or **Withdrawals** to advance each review stage. A failed payout can be retried. Only completion creates the payout, consumes the reserve and closes the original investment. Open a request for its timeline, cash and renewal split and linked receipts.
+7. **Transactions** filters by reference, amount, ID, date and transaction type. The totals and CSV export in INR reflect the current filters. Reinvestments are counted separately from new deposits and cash payouts.
+
+### Watching changes
+
+Open the owner portal first, then open a separate tab in the same browser profile for the local investor demo. Keep the same localhost URL and port. Visible dashboards check for updates every five seconds and on focus. A change in another tab on the same origin also signals an immediate check. Forms in dialogs keep their original revision, so an outdated confirmation reloads records for another review instead of submitting twice. The demo does not combine different browser profiles. Use the shared test mode below for separate browsers.
 
 ## Demo assumptions
 

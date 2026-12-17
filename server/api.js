@@ -33,7 +33,11 @@ function processAction(s, a, identity, permissions, shared) {
     owner = accounts[key]
   }
   check(owner, 'login')
-  if (a.type !== 'load') change(s, a, owner, admin)
+  if (a.type === 'load' && a.viewer === owner && a.since === s.revision) return { unchanged: true }
+  if (a.type !== 'load') {
+    check(!a.viewer || a.viewer === owner, 'stale')
+    change(s, a, owner, admin)
+  }
   return { ...view(s, owner, admin), canAdmin, admin }
 }
 
@@ -75,7 +79,8 @@ function local(req, res, a, auth, permissions) {
   // Discard legacy Google sessions that used to rely on the demo cookie alone.
   if (s.viewer && Object.values(s.accountLinks || {}).includes(s.viewer)) s.viewer = null
   const previous = s.viewer
-  if (auth) s.viewer = null
+  // The owner may be reviewing a local investor's requests in a separate tab.
+  if (auth && !permissions.canAdmin) s.viewer = null
   const result = auth
     ? processAction(s, a, auth, permissions, false)
     : (localAccess(s, a) ?? processAction(s, a, null, permissions, false))
