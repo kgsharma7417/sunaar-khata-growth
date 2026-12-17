@@ -71,6 +71,19 @@ function Access({ onEnter, showAdmin, signup }) {
       lock(false)
     }
   }
+  if (import.meta.env.MODE === 'pages')
+    return (
+      <section className="card stack access">
+        <h2>{t('Private preview', 'निजी प्रीव्यू')}</h2>
+        <p>
+          {t(
+            'Sign-in and dashboards are unavailable in this preview. You can try the calculator with sample amounts.',
+            'इस प्रीव्यू में लॉगिन और डैशबोर्ड उपलब्ध नहीं हैं। आप उदाहरण की रकम से कैलकुलेटर आज़मा सकते हैं।',
+          )}
+        </p>
+        <a className="btn primary" href="#learn">{t('Try calculator', 'कैलकुलेटर खोलें')}</a>
+      </section>
+    )
   return (
     <form className="card stack access" onSubmit={submit}>
       <h2>
