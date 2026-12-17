@@ -14,7 +14,24 @@ import { useUI, Link, Tag, Transactions, money, date, Empty, Stats } from './ui'
 import { month } from '../server/finance'
 import { artwork } from './services'
 
-function Portfolio() {
+function StartInvestment({ rounds }) {
+  const { t, open } = useUI()
+  if (rounds.length === 1)
+    return (
+      <button className="btn primary" onClick={() => open('submit', rounds[0])}>
+        {t('Invest in demo', 'डेमो निवेश करें')}
+        <ArrowRight size={17} />
+      </button>
+    )
+  return (
+    <a className="btn primary" href="#rounds">
+      {t('Choose a round to invest', 'निवेश के लिए राउंड चुनें')}
+      <ArrowRight size={17} />
+    </a>
+  )
+}
+
+function Portfolio({ openRounds }) {
   const {
     d: { summary: s },
     t,
@@ -54,12 +71,13 @@ function Portfolio() {
             </strong>
           </div>
           <div>
-            <span>{t('Expected maturity', 'अपेक्षित परिपक्वता')}</span>
+            <span>{t('Est. total at maturity', 'अंत में अनुमानित कुल रकम')}</span>
             <strong>{hidden ? '••••' : money(s.expected, !!(s.expected % 100))}</strong>
           </div>
         </div>
         <div className="actions">
-          <a className="btn primary" href="#investments">
+          {openRounds.length > 0 && <StartInvestment rounds={openRounds} />}
+          <a className={openRounds.length ? 'textLink' : 'btn primary'} href="#investments">
             {t('My investments', 'मेरे निवेश')}
             <ArrowUpRight size={17} />
           </a>
@@ -68,23 +86,28 @@ function Portfolio() {
               <ArrowDownToLine size={16} />
               {t('Withdraw', 'निकासी')}
             </button>
-          ) : (
+          ) : s.pending || !openRounds.length ? (
             <Link to={s.pending ? 'withdrawals' : 'rounds'}>
               {s.pending ? t('Track requests', 'अनुरोध देखें') : t('View rounds', 'राउंड देखें')}
             </Link>
-          )}
+          ) : null}
         </div>
       </div>
     </section>
   )
 }
-export function RoundCard({ r, compact = false }) {
+export function RoundCard({ r, compact = false, openRounds }) {
   const { t, hi, open, admin } = useUI()
   if (!r)
     return (
       <section className="card stack">
-        <h2>{t('Funding rounds', 'फ़ंडिंग राउंड')}</h2>
-        <p>{t('No rounds yet. New rounds will appear here.', 'अभी कोई राउंड नहीं है। नए राउंड यहाँ दिखेंगे।')}</p>
+        <h2>{admin ? t('Funding rounds', 'फ़ंडिंग राउंड') : t('New investment', 'नया निवेश')}</h2>
+        <p>
+          {t(
+            'No round is open yet. New rounds will appear here.',
+            'अभी निवेश शुरू नहीं हुआ है। राउंड खुलते ही यहाँ दिखेगा।',
+          )}
+        </p>
         {admin && (
           <button className="btn" onClick={() => open('round')}>
             {t('Create round', 'राउंड बनाएँ')}
@@ -93,13 +116,18 @@ export function RoundCard({ r, compact = false }) {
       </section>
     )
   const pct = Math.min(100, Math.floor((r.confirmed * 100) / r.target))
+  const canInvest = !admin && r.status === 'Open'
   return (
     <section className={'card funding ' + (r.status === 'Open' ? 'openRound' : '')}>
       <div className="between">
-        <h2>{compact ? t('Funding round', 'फ़ंडिंग राउंड') : r.id}</h2>
+        <h2>
+          {compact ? (admin ? t('Funding round', 'फ़ंडिंग राउंड') : t('New investment', 'नया निवेश')) : r.id}
+        </h2>
         <Tag value={r.status} />
       </div>
-      <small>{compact ? r.id : date(r.start, hi) + ' – ' + date(r.end, hi)}</small>
+      <small>
+        {compact ? (admin ? r.id : t('Round ', 'राउंड ') + r.id) : date(r.start, hi) + ' – ' + date(r.end, hi)}
+      </small>
       {!compact && <span className="fundedLabel">{t('Confirmed / target', 'पुष्ट राशि / लक्ष्य')}</span>}
       <div className="progressLabel between">
         <div>
@@ -113,10 +141,10 @@ export function RoundCard({ r, compact = false }) {
       </div>
       <div className="between under">
         <span>
-          {t('Available', 'उपलब्ध')} <b>{money(r.remaining, !!(r.remaining % 100))}</b>
+          {t('Available', 'बाकी रकम')} <b>{money(r.remaining, !!(r.remaining % 100))}</b>
         </span>
         <span>
-          {t('Min.', 'न्यूनतम')} <b>₹2,000</b>
+          {t('Min.', 'कम से कम')} <b>₹2,000</b>
         </span>
       </div>
       {r.status === 'Review' && (
@@ -124,7 +152,9 @@ export function RoundCard({ r, compact = false }) {
           {t('Balance below minimum. Policy pending.', 'शेष राशि न्यूनतम से कम है। निर्णय बाकी है।')}
         </p>
       )}
-      {compact ? (
+      {canInvest ? (
+        <StartInvestment rounds={openRounds ?? [r]} />
+      ) : compact ? (
         <a href={admin ? '#admin-rounds' : '#rounds'} className="btn outline">
           {t('View funding round', 'राउंड की जानकारी')}
           <ArrowRight size={17} />
@@ -150,10 +180,7 @@ export function RoundCard({ r, compact = false }) {
           )}
         </div>
       ) : (
-        <button className="btn primary" disabled={r.status !== 'Open'} onClick={() => open('submit', r)}>
-          {t('Simulate investment', 'डेमो निवेश')}
-          <ArrowRight size={16} />
-        </button>
+        <div className="closedRound">{t('Not open for investment', 'अभी निवेश बंद है')}</div>
       )}
     </section>
   )
@@ -340,6 +367,8 @@ export function InvestmentTable({ items, home = false }) {
 export default function Dashboard() {
   const { d, t, hi, hidden } = useUI()
   const s = d.summary
+  const openRounds = d.rounds.filter((r) => r.status === 'Open')
+  const waiting = d.payments.filter((p) => p.status === 'Pending').length
   return (
     <>
       <div className="between welcome">
@@ -352,9 +381,20 @@ export default function Dashboard() {
           {date(d.date, hi)}
         </span>
       </div>
+      {waiting > 0 && (
+        <div className="notice between investmentPending">
+          <span>
+            {t(
+              'Your request is waiting for admin approval. Your total will update after approval.',
+              'आपकी रिक्वेस्ट एडमिन के पास है। मंज़ूरी के बाद रकम कुल निवेश में दिखेगी।',
+            )}
+          </span>
+          <Link to="rounds">{t('View requests', 'रिक्वेस्ट देखें')}</Link>
+        </div>
+      )}
       <div className="dashboard">
-        <Portfolio />
-        <RoundCard compact r={d.rounds.find((r) => r.status === 'Open') || d.rounds[0]} />
+        <Portfolio openRounds={openRounds} />
+        <RoundCard compact r={openRounds[0] || d.rounds[0]} openRounds={openRounds} />
         <Chart />
         <section className="card recent">
           <div className="between">

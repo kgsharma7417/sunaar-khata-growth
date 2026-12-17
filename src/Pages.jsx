@@ -144,7 +144,9 @@ function Payments() {
   return (
     <section className="card">
       <div className="between adminTools">
-        <h2>{admin ? t('Payment reviews', 'भुगतान की जाँच') : t('My payment requests', 'मेरे भुगतान अनुरोध')}</h2>
+        <h2>
+          {admin ? t('Payment reviews', 'भुगतान की जाँच') : t('My investment requests', 'मेरी निवेश रिक्वेस्ट')}
+        </h2>
         {!!d.payments.length && (
           <>
             <SearchBox value={q} onChange={search} />
@@ -162,7 +164,11 @@ function Payments() {
       {!d.payments.length ? (
         <div className="blankState">
           <ReceiptText size={26} />
-          <span>{t('No payments submitted yet.', 'अभी तक कोई भुगतान दर्ज नहीं है।')}</span>
+          <span>
+            {admin
+              ? t('No payments submitted yet.', 'अभी तक कोई भुगतान दर्ज नहीं है।')
+              : t('No investment requests yet.', 'आपने अभी तक निवेश की कोई रिक्वेस्ट नहीं भेजी है।')}
+          </span>
         </div>
       ) : (
         !results.length && <Empty />
@@ -602,12 +608,22 @@ export default function Pages({ page }) {
         <>
           <div className="between sectionTitle">
             <div>
-              <h1>{t('Funding overview', 'फ़ंडिंग की स्थिति')}</h1>
+              <h1>{admin ? t('Funding overview', 'फ़ंडिंग की स्थिति') : t('New investment', 'नया निवेश')}</h1>
               <p>
-                {t(
-                  'Minimum ₹2,000 per investment. Only confirmed payments count toward the target.',
-                  'प्रति निवेश न्यूनतम ₹2,000। केवल पुष्ट भुगतान लक्ष्य में जुड़ते हैं।',
-                )}
+                {admin
+                  ? t(
+                      'Minimum ₹2,000 per investment. Only confirmed payments count toward the target.',
+                      'प्रति निवेश न्यूनतम ₹2,000। केवल पुष्ट भुगतान लक्ष्य में जुड़ते हैं।',
+                    )
+                  : d.rounds.some((r) => r.status === 'Open')
+                    ? t(
+                        'Choose an open round and select “Invest in demo”. The minimum is ₹2,000.',
+                        'खुले राउंड में “डेमो निवेश करें” दबाएँ। कम से कम ₹2,000 की रकम भरें।',
+                      )
+                    : t(
+                        'No round is open. You can invest here when the admin opens a round.',
+                        'अभी निवेश बंद है। एडमिन के राउंड खोलते ही आप यहाँ डेमो निवेश कर सकेंगे।',
+                      )}
               </p>
             </div>
             {admin && (
@@ -623,7 +639,10 @@ export default function Pages({ page }) {
             </section>
           )}
           <div className="cards roundGrid">
-            {d.rounds.map((r) => (
+            {(admin
+              ? d.rounds
+              : [...d.rounds].sort((a, b) => Number(b.status === 'Open') - Number(a.status === 'Open'))
+            ).map((r) => (
               <RoundCard key={r.id} r={r} />
             ))}
           </div>
@@ -631,7 +650,7 @@ export default function Pages({ page }) {
             <Info size={18} />
             {t(
               'The available balance is the most you can enter. This is a simulation. No real money is accepted.',
-              'आप अधिकतम शेष राशि दर्ज कर सकते हैं। यह डेमो है, वास्तविक भुगतान बंद हैं।',
+              'राउंड में जितनी रकम बाकी है, आप उतने तक की रिक्वेस्ट भेज सकते हैं। यह डेमो है, पैसे न भेजें।',
             )}
           </div>
           <Payments />

@@ -38,7 +38,7 @@ import './ledger.css'
 const investor = [
   ['dashboard', LayoutDashboard, 'Dashboard', 'डैशबोर्ड'],
   ['investments', Wallet, 'My Investments', 'मेरे निवेश'],
-  ['rounds', Layers, 'Funding Rounds', 'फ़ंडिंग राउंड'],
+  ['rounds', Layers, 'New investment', 'नया निवेश'],
   ['withdrawals', ArrowDownToLine, 'Withdrawals', 'निकासी'],
   ['transactions', ArrowLeftRight, 'Transactions', 'लेनदेन'],
   ['calculator', Calculator, 'Calculator', 'कैलकुलेटर'],
@@ -64,9 +64,12 @@ const errors = {
   ],
   limit: [
     'Enter at least ₹2,000 and stay within the available limit.',
-    'न्यूनतम ₹2,000 और शेष सीमा के अंदर राशि भरें।',
+    'कम से कम ₹2,000 भरें। राउंड में बची रकम से ज़्यादा न भरें।',
   ],
-  duplicate: ['Reference already recorded.', 'यह संदर्भ पहले ही दर्ज है।'],
+  duplicate: [
+    'This demo number is already in use. Enter a different one.',
+    'यह डेमो नंबर पहले इस्तेमाल हो चुका है। दूसरा नंबर डालें।',
+  ],
   reference: [
     'Use 4–45 letters, numbers, underscores or hyphens.',
     '4–45 अक्षर, अंक, अंडरस्कोर या हाइफ़न इस्तेमाल करें।',
@@ -424,7 +427,7 @@ function App() {
             <h2>{t(current[2], current[3])}</h2>
             <span className="demo">
               <FlaskConical size={14} />
-              {t('Simulation', 'सिमुलेशन')}
+              {t('Demo', 'डेमो')}
             </span>
             <div className="tools">
               <button className="lang" onClick={changeLang} aria-label="Switch language">

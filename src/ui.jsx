@@ -176,11 +176,11 @@ export function Transactions({ events, short = false }) {
     </div>
   )
 }
-export function Method({ value, onChange }) {
+export function Method({ value, onChange, label }) {
   const { t, tr } = useUI()
   return (
     <label>
-      {t('Method', 'माध्यम')}
+      {label ?? t('Method', 'तरीका')}
       <select name="method" value={value} onChange={onChange}>
         {['UPI', 'Bank transfer', 'Cash'].map((m) => (
           <option key={m} value={m}>

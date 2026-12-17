@@ -121,7 +121,7 @@ export default function Dialogs({ type, item: i, extra }) {
     item: i?.id,
     certificate: i?.id,
     alerts: t('Notifications', 'सूचनाएँ'),
-    submit: t('Simulate investment', 'डेमो निवेश'),
+    submit: t('Demo investment', 'डेमो निवेश करें'),
     withdraw: t('Withdrawal request', 'निकासी अनुरोध'),
     settle: t('Shop settlement', 'दुकान द्वारा निपटान'),
     roundState: t('Change round status', 'राउंड की स्थिति बदलें'),
@@ -137,13 +137,15 @@ export default function Dialogs({ type, item: i, extra }) {
     blocked = false
   const ref = (
     <label>
-      {t('Unique simulated reference', 'अलग डेमो संदर्भ')}
+      {t('Demo number (already filled in)', 'डेमो नंबर (पहले से भरा है)')}
       <input required name="ref" pattern="[A-Za-z0-9_\-]{4,45}" defaultValue={demoRef} />
     </label>
   )
   const amount = (
     <label>
-      {t('Amount (₹)', 'राशि (₹)')}
+      {type === 'submit'
+        ? t('How much would you like to invest? (₹)', 'कितने रुपये लगाना चाहते हैं?')
+        : t('Amount (₹)', 'राशि (₹)')}
       <input
         required
         type="number"
@@ -151,7 +153,8 @@ export default function Dialogs({ type, item: i, extra }) {
         step=".01"
         min={type === 'reserve' ? 0 : 2000}
         max={i?.remaining / 100 || undefined}
-        placeholder="2000"
+        inputMode="decimal"
+        placeholder={type === 'submit' ? t('For example, 2000', 'जैसे 2000') : '2000'}
       />
     </label>
   )
@@ -348,23 +351,29 @@ export default function Dialogs({ type, item: i, extra }) {
       action = { type, round: i.id }
       body = (
         <>
-          <Row label={i.id}>₹2,000 – {money(i.remaining, true)}</Row>
+          <Row label={t('Round', 'राउंड') + ' ' + i.id}>
+            ₹2,000 – {money(i.remaining, !!(i.remaining % 100))}
+          </Row>
           {amount}
-          <Method />
+          <Method label={t('Payment method (demo)', 'भुगतान का तरीका (डेमो)')} />
           {ref}
-          <Row label={t('Annual simple interest at 12 months', '12 महीने पर वार्षिक साधारण ब्याज')}>12%</Row>
+          <Row label={t('Simple interest for 12 months', '12 महीने पूरे होने पर साधारण ब्याज')}>
+            {t('12% per year', '12% सालाना')}
+          </Row>
           <p>
             {t(
-              'Demo only. No payment is needed. Keep the generated reference. The round limit is checked again at approval.',
-              'यह डेमो है। कोई भुगतान न करें। ऊपर दिया डेमो संदर्भ इस्तेमाल करें। मंज़ूरी के समय शेष सीमा फिर जाँची जाएगी।',
+              'Your request goes to the admin. They’ll check the remaining amount before approving it.',
+              'आपकी रिक्वेस्ट एडमिन के पास जाएगी। मंज़ूरी से पहले वे देखेंगे कि राउंड में कितनी रकम बाकी है।',
             )}
           </p>
-          <label>
+          <label className="demoConsent">
             <input type="checkbox" required />
-            {t(
-              'I understand this is a simulation and principal is at risk.',
-              'मैं समझता हूँ कि यह डेमो है और मूलधन पर जोखिम है।',
-            )}
+            <span>
+              {t(
+                'I understand this is a demo. Real investments can lose money.',
+                'मुझे पता है कि यह डेमो है। असली निवेश में नुकसान हो सकता है।',
+              )}
+            </span>
           </label>
         </>
       )
@@ -494,13 +503,22 @@ export default function Dialogs({ type, item: i, extra }) {
     <Modal title={titles[type]} onClose={close}>
       {action ? (
         <form
-          className="stack"
+          className={type === 'submit' ? 'stack investForm' : 'stack'}
           onSubmit={(e) => {
             e.preventDefault()
             run({ ...action, ...Object.fromEntries(new FormData(e.currentTarget)) })
           }}
         >
-          <Demo />
+          {type === 'submit' ? (
+            <p className="notice">
+              {t(
+                'This is a demo. Do not send money. You won’t be charged.',
+                'यह सिर्फ़ डेमो है। पैसे न भेजें। आपके खाते से पैसे नहीं कटेंगे।',
+              )}
+            </p>
+          ) : (
+            <Demo />
+          )}
           {body}
           {error && (
             <div className="error" role="alert">
@@ -509,7 +527,11 @@ export default function Dialogs({ type, item: i, extra }) {
           )}
           <div className="actions">
             <button className="btn primary" disabled={blocked || busy}>
-              {t('Confirm simulation', 'डेमो की पुष्टि करें')}
+              {type === 'submit'
+                ? busy
+                  ? t('Sending…', 'भेज रहे हैं…')
+                  : t('Send request', 'रिक्वेस्ट भेजें')
+                : t('Confirm simulation', 'डेमो की पुष्टि करें')}
             </button>
             <button type="button" className="btn" onClick={close}>
               {t('Cancel', 'रद्द करें')}

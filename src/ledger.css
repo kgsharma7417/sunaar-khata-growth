@@ -1,3 +1,50 @@
+.investForm.stack {
+  gap: 14px;
+}
+.investForm .row {
+  padding: 0 0 10px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.investForm .row strong {
+  white-space: nowrap;
+  color: var(--gold);
+}
+.investForm .notice {
+  padding: 10px 13px;
+}
+.demoConsent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.demoConsent input[type='checkbox'] {
+  flex: none;
+  margin: 3px 0 0;
+}
+.investForm .btn.primary {
+  flex: 1;
+}
+.investmentPending {
+  flex-wrap: wrap;
+}
+.investmentPending .textLink {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .investForm.stack {
+    gap: 12px;
+  }
+  .investForm input:not([type='checkbox']),
+  .investForm select {
+    height: 45px;
+    font-size: 16px;
+  }
+  .portfolio .actions .textLink {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
 .ledgerFilters {
   display: grid;
   grid-template-columns: minmax(220px, 1.8fr) 1fr 1fr 1fr;
