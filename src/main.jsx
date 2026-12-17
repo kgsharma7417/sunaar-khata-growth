@@ -28,6 +28,7 @@ import './style.css'
 import { api, watchAuth, logout } from './services'
 import { UI, words } from './ui'
 import Home from './Home'
+import Brand from './Brand'
 import Dashboard from './Dashboard'
 import Pages from './Pages'
 import Dialogs from './Dialogs'
@@ -377,7 +378,7 @@ function App() {
   if (!d || d.admin !== admin)
     return (
       <div className="center">
-        <img src="/mark.svg" width="52" />
+        <img src="/sunaar-khata-icon.png" width="52" height="52" alt="" />
         {error || 'Sunaar Khata'}
         {error && (
           <button className="btn" onClick={() => location.reload()}>
@@ -393,12 +394,7 @@ function App() {
       <div className="shell" onClick={() => popover && drop('')}>
         {menu && <div className="shade" onClick={() => toggle(false)} />}
         <aside className={menu ? 'shown' : ''}>
-          <a href="#home" className="brand" onClick={() => toggle(false)}>
-            <img src="/mark.svg" alt="" />
-            <div>
-              Sunaar Khata<small>{admin ? 'ADMIN PORTAL' : 'GROWTH COMMUNITY'}</small>
-            </div>
-          </a>
+          <Brand admin={admin} onClick={() => toggle(false)} />
           <button className="icon mobile close" onClick={() => toggle(false)} aria-label="Close">
             <X />
           </button>

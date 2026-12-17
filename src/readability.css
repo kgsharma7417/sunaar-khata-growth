@@ -126,16 +126,8 @@ aside {
 .siteHeader .siteLinks {
   font-size: 15px;
 }
-.siteHeader .brand small,
-aside .brand small {
-  font-size: 9px;
-}
 .site .introText .btn {
   font-size: 15px;
-}
-.siteHeader .brand,
-.brand {
-  font-size: 22px;
 }
 .site .riskText,
 .site .termsStrip small {
@@ -616,10 +608,6 @@ aside .brand small {
   }
 }
 @media (min-width: 1031px) and (max-width: 1240px) {
-  .siteHeader .brand,
-  aside .brand {
-    font-size: 19px;
-  }
   .navItem,
   .whatsapp {
     padding-inline: 10px;
@@ -722,12 +710,6 @@ aside .brand small {
   .site .introText .btn {
     font-size: 12px;
   }
-  .siteHeader .brand {
-    font-size: 18px;
-  }
-  .siteHeader .brand small {
-    font-size: 7px;
-  }
 }
 @media (max-width: 540px) {
   .demo {
@@ -737,15 +719,9 @@ aside .brand small {
   header h2 {
     font-size: 16px;
   }
-  .siteHeader .brand {
-    font-size: 16px;
-  }
   .siteHeader .btn,
   .siteHeader .plain {
     font-size: 12px;
-  }
-  .siteHeader .brand small {
-    letter-spacing: 1px;
   }
   .recent h2,
   .chart h2,

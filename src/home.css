@@ -197,13 +197,6 @@
   }
   .siteHeader .brand {
     min-height: 75px;
-    font-size: 19px;
-  }
-  .siteHeader .brand img {
-    width: 34px;
-  }
-  .brand small {
-    font-size: 7px;
   }
   .siteLinks {
     gap: 10px;
@@ -311,15 +304,8 @@
   .landing {
     padding-inline: 12px;
   }
-  .siteHeader .brand {
-    font-size: 16px;
-    gap: 4px;
-  }
   .siteLinks {
     font-size: 11px;
-  }
-  .siteHeader .brand small {
-    letter-spacing: 1px;
   }
   .termsStrip b {
     font-size: 14px;

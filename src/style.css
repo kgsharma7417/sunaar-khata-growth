@@ -179,26 +179,8 @@ aside {
   scrollbar-width: thin;
 }
 .brand {
-  gap: 11px;
   min-height: 100px;
   padding: 0 7px;
-  white-space: nowrap;
-  color: #f4d290;
-  font:
-    600 23px/1.2 Georgia,
-    serif;
-  letter-spacing: -0.7px;
-}
-.brand img {
-  width: 42px;
-}
-.brand small {
-  color: #bd9c62;
-  font:
-    650 8.6px/1.3 'Manrope Variable',
-    sans-serif;
-  letter-spacing: 1.98px;
-  margin-top: 5px;
 }
 .navGroup {
   font-size: 10px;
@@ -999,16 +981,6 @@ body:has(dialog[open]) {
   }
   aside {
     padding-inline: 11px;
-  }
-  .brand {
-    font-size: 21px;
-    gap: 8px;
-  }
-  .brand img {
-    width: 36px;
-  }
-  .brand small {
-    font-size: 8px;
   }
   .dashboard {
     grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);

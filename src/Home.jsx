@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { app, artwork, emailAccess, googleAccess } from './services'
 import { useUI } from './ui'
+import Brand from './Brand'
 import { Calculator, Support } from './Pages'
 import './home.css'
 
@@ -172,12 +173,7 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
     <div className="site">
       <div className="topline">
         <div className="siteHeader">
-          <a className="brand" href="#home">
-            <img src="/mark.svg" alt="" />
-            <div>
-              Sunaar Khata<small>GROWTH COMMUNITY</small>
-            </div>
-          </a>
+          <Brand />
           <div className="siteLinks">
             {[
               [t('Overview', 'परिचय'), 'home'],
