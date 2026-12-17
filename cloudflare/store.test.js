@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { ownerAccess } from '../server/permissions.js'
 import { applyAction } from './store.js'
-import { onRequest } from '../functions/api/demo.js'
+import { onRequest } from '../functions/api/account.js'
 
 function database() {
   const sql = new DatabaseSync(':memory:')
@@ -90,7 +90,7 @@ test('D1 simulation keeps users separate, handles simultaneous approvals and com
 })
 
 test('Pages API rejects unsigned requests before database access', async () => {
-  const request = new Request('https://example.test/api/demo', {
+  const request = new Request('https://example.test/api/account', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Content-Length': '15' },
     body: '{"type":"load"}',

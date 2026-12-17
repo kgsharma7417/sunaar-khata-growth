@@ -1,7 +1,7 @@
 {
   "name": "sunaar-khata-growth",
   "version": "1.0.0",
-  "description": "Sunaar Khata Growth Community internal investment simulator",
+  "description": "Sunaar Khata Growth Community manual investment and payout ledger",
   "scripts": {
     "test": "node --test",
     "dev": "vite",

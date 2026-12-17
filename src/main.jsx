@@ -14,7 +14,6 @@ import {
   ChevronDown,
   Menu,
   X,
-  FlaskConical,
   ShieldCheck,
   ArrowUpRight,
   Users,
@@ -58,6 +57,17 @@ const management = [
 ]
 const community = import.meta.env.VITE_COMMUNITY_URL
 const errors = {
+  destination: [
+    'Check the payee name, UPI ID or bank account, repeated number and IFSC.',
+    'खाते का नाम, UPI ID या बैंक खाता नंबर, दोबारा भरा नंबर और IFSC जाँचें।',
+  ],
+  reviewRequired: ['Admin profile review is pending.', 'एडमिन की जाँच बाकी है।'],
+  reserved: ['Finish your existing payment request first.', 'पहले अपनी पिछली रिक्वेस्ट पूरी करें।'],
+  statement: [
+    'Check the statement. The amount or UTR does not match.',
+    'बैंक स्टेटमेंट जाँचें। रकम या UTR मेल नहीं खाता।',
+  ],
+  consent: ['Please confirm the details.', 'जानकारी की पुष्टि करें।'],
   connection: [
     'Can’t reach the server. Check your connection and refresh before retrying.',
     'सर्वर से संपर्क नहीं हुआ। कनेक्शन जाँचें और दोबारा कोशिश से पहले पेज रीफ़्रेश करें।',
@@ -67,22 +77,22 @@ const errors = {
     'कम से कम ₹2,000 भरें। राउंड में बची रकम से ज़्यादा न भरें।',
   ],
   duplicate: [
-    'This demo number is already in use. Enter a different one.',
-    'यह डेमो नंबर पहले इस्तेमाल हो चुका है। दूसरा नंबर डालें।',
+    'This reference is already recorded. Check your requests before proceeding.',
+    'यह UTR पहले से दर्ज है। अपनी रिक्वेस्ट जाँचें। पैसे दोबारा न भेजें।',
   ],
-  reference: [
-    'Use 4–45 letters, numbers, underscores or hyphens.',
-    '4–45 अक्षर, अंक, अंडरस्कोर या हाइफ़न इस्तेमाल करें।',
-  ],
+  reference: ['Enter the bank reference with 8–35 letters and digits.', 'बैंक रेफ़रेंस के 8–35 अक्षर और अंक भरें।'],
   stale: [
     'Records changed. Review the latest details before confirming again.',
     'रिकॉर्ड बदल गए हैं। फिर से पुष्टि से पहले नई जानकारी जाँच लें।',
   ],
-  reserve: ['Insufficient demo reserve.', 'डेमो रिज़र्व अपर्याप्त है।'],
+  reserve: [
+    'Check the reserve and payouts in progress before transferring.',
+    'भुगतान से पहले रिज़र्व और चल रहे भुगतान जाँचें।',
+  ],
   unavailable: ['This round is unavailable.', 'यह राउंड उपलब्ध नहीं है।'],
   undecided: ['This rule is still under review.', 'इस नियम पर निर्णय बाकी है।'],
   denied: ['Admin access required.', 'प्रशासक की अनुमति आवश्यक है।'],
-  mobile: ['Use a 10-digit test mobile number.', '10 अंकों का टेस्ट मोबाइल नंबर इस्तेमाल करें।'],
+  mobile: ['Enter a valid 10-digit mobile number.', '10 अंकों का सही मोबाइल नंबर भरें।'],
   amount: ['Enter a positive amount with up to two decimals.', 'दो दशमलव तक सही राशि भरें।'],
   payer: ['Enter a name using letters, not just numbers.', 'नाम में अक्षर भी लिखें। सिर्फ़ नंबर न डालें।'],
 }
@@ -111,7 +121,7 @@ function App() {
   const nav = admin ? management : investor
   const current = nav.find((n) => n[0] === page) || nav[0]
   useEffect(() => {
-    document.title = (publicPage ? 'Sunaar Khata' : t(current[2], current[3]) + ' | Sunaar Khata') + ' · Demo'
+    document.title = publicPage ? 'Sunaar Khata' : t(current[2], current[3]) + ' | Sunaar Khata'
   }, [page, hi])
   const close = () => {
     show(null)
@@ -171,6 +181,10 @@ function App() {
       setSyncFailed(false)
       if (action.type !== 'load') {
         close()
+        if (action.type === 'submit') {
+          const held = result.payments.find((p) => p.status === 'Reserved')
+          if (held) show({ type: 'reportTransfer', item: held, revision: result.revision })
+        }
         announce(
           action.type === 'review' && action.state === 'Completed'
             ? t('Completed · View transactions', 'पूरा हुआ · लेनदेन देखें')
@@ -202,7 +216,7 @@ function App() {
     const subscription = watchAuth((uid) => {
       clearPrivateData()
       login(uid)
-    }).catch(() => warn('Cannot connect. Check the demo server and Firebase configuration.'))
+    }).catch(() => warn('Cannot connect. Check the server and Firebase configuration.'))
     const move = () => {
       flash(false)
       restrict(false)
@@ -426,10 +440,7 @@ function App() {
               <Menu />
             </button>
             <h2>{t(current[2], current[3])}</h2>
-            <span className="demo">
-              <FlaskConical size={14} />
-              {t('Demo', 'डेमो')}
-            </span>
+
             <div className="tools">
               <button className="lang" onClick={changeLang} aria-label="Switch language">
                 <Globe2 size={17} />
@@ -491,8 +502,8 @@ function App() {
             {current[0] === 'dashboard' ? <Dashboard /> : <Pages page={current[0].replace('admin-', '')} />}
             <footer>
               {t(
-                'Demo only. Returns are estimates. Payments may be delayed and principal may be lost.',
-                'केवल डेमो। ब्याज अनुमानित है। भुगतान में देरी और मूलधन का नुकसान संभव है।',
+                'Returns are estimates. Payments may be delayed and principal may be lost.',
+                'ब्याज अनुमानित है। भुगतान में देरी और मूलधन का नुकसान संभव है।',
               )}{' '}
               <a href="#policies">{t('Risk disclosures', 'जोखिम पढ़ें')}</a>
             </footer>

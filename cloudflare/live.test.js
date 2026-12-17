@@ -1,0 +1,125 @@
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { applyLive } from './live.js'
+import { ownerAccess } from '../server/permissions.js'
+import { onRequest } from '../functions/api/demo.js'
+
+function setup() {
+  const sql = new DatabaseSync(':memory:')
+  sql.exec(readFileSync(new URL('./live.sql', import.meta.url), 'utf8'))
+  const db = {
+    prepare(query) {
+      const stmt = sql.prepare(query)
+      const bind = (...args) => ({
+        first: async () => stmt.get(...args),
+        all: async () => ({ results: stmt.all(...args) }),
+        run: async () => ({ meta: stmt.run(...args) }),
+      })
+      return { ...bind(), bind }
+    },
+  }
+  const env = { SUPERADMIN_UID: 'owner', SUPERADMIN_EMAIL: 'owner@example.test' }
+  function client(uid) {
+    const identity = {
+      uid,
+      email: uid + '@example.test',
+      email_verified: true,
+      firebase: { sign_in_provider: 'password' },
+      auth_time: Math.floor(Date.now() / 1000),
+    }
+    const call = (a) => {
+      const request = { admin: uid === 'owner', ...a }
+      return applyLive(db, request, identity, ownerAccess(request, identity, env))
+    }
+    const load = () => call({ type: 'load' })
+    const act = async (type, props = {}) => {
+      const d = await load()
+      return call({ type, viewer: d.profile.id, revision: d.revision, ...props })
+    }
+    return { load, act, call }
+  }
+  return { admin: client('owner'), a: client('first'), b: client('second') }
+}
+const submit = { round: 'SK-FR-001', amount: '7000', method: 'UPI', consent: 'yes' }
+const report = { id: 'SK-PAY-001', payer: 'First Person', sent: 'yes', ref: '012345678901' }
+const confirm = {
+  id: report.id,
+  checked: 'yes',
+  state: 'Confirmed',
+  statementRef: report.ref,
+  credit: '7000',
+}
+async function opened() {
+  const { admin, a, b } = setup()
+  const [x, y] = await Promise.all([a.load(), b.load()])
+  assert.notEqual(x.profile.id, y.profile.id)
+  const r = {
+    start: x.date,
+    end: x.date,
+    amount: '10000',
+    payee: 'Store',
+    upi: 'store@example',
+    checked: 'yes',
+  }
+  await assert.rejects(admin.act('round', { ...r, upi: '' }), /destination/)
+  await admin.act('round', r)
+  await assert.rejects(a.act('submit', submit), /reviewRequired/)
+  for (const user of [x, y]) await admin.act('verify', { user: user.profile.id, checked: 'yes' })
+  return { admin, a, b }
+}
+test('Production accounts are separate, payment instructions private and reservations binding', async () => {
+  const { admin, a, b } = await opened()
+  assert.equal((await onRequest()).status, 410)
+  await assert.rejects(a.act('submit', { ...submit, method: 'Cash' }))
+  await assert.rejects(a.act('submit', { ...submit, consent: '' }), /consent/)
+  const d = await a.act('submit', submit)
+  assert.equal(d.payments[0].recipient.upi, 'store@example')
+  assert.equal(d.summary.amount, 0)
+  const other = await b.load()
+  assert.equal(other.rounds[0].remaining, 300000)
+  assert.ok(!JSON.stringify(other).includes('store@example'))
+  assert.deepEqual(await b.call({ type: 'load', viewer: other.profile.id, since: other.revision }), {
+    unchanged: true,
+  })
+  await assert.rejects(b.act('reportTransfer', report))
+  await assert.rejects(b.act('release', { id: report.id, unpaid: 'yes' }))
+  await assert.rejects(b.act('submit', submit), /limit/)
+  await assert.rejects(a.act('reportTransfer', { ...report, ref: 'DEMO-1234' }), /reference/)
+  await assert.rejects(a.act('release', { id: report.id }), /consent/)
+  assert.equal((await a.act('release', { id: report.id, unpaid: 'yes' })).rounds[0].remaining, 1000000)
+  assert.equal((await admin.load()).payments[0].status, 'Cancelled')
+})
+
+test('Matching amount, UTR and statement required. Concurrent decisions credit once. Manual payout matches reserve.', async () => {
+  const { admin, a, b } = await opened()
+  await a.act('submit', submit)
+  await a.act('reportTransfer', report)
+  await assert.rejects(a.act('release', { id: report.id, unpaid: 'yes' }))
+  await assert.rejects(a.act('payment', confirm), /denied/)
+  for (const override of [{ checked: '' }, { credit: '7001' }, { statementRef: '123456789000' }])
+    await assert.rejects(admin.act('payment', { ...confirm, ...override }), /statement/)
+  assert.equal((await a.load()).summary.amount, 0)
+  const opts = { type: 'payment', viewer: 'owner', revision: (await admin.load()).revision, ...confirm }
+  const both = await Promise.allSettled([admin.call(opts), admin.call(opts)])
+  assert.equal(both.filter((x) => x.status === 'fulfilled').length, 1)
+  const result = await a.load()
+  assert.equal(result.summary.amount, 700000)
+  assert.equal(result.events.length, 1)
+  await b.act('submit', { ...submit, amount: '3000' })
+  await assert.rejects(b.act('reportTransfer', { ...report, id: 'SK-PAY-002' }), /duplicate/)
+  const {
+    requests: [w],
+  } = await a.act('withdraw', { investment: result.items[0].id, method: 'UPI', kind: 'Full' })
+  assert.equal(w.originalRef, report.ref)
+  await admin.act('reserve', { amount: '7000' })
+  for (const state of ['Under review', 'Approved', 'Processing'])
+    await admin.act('review', { id: w.id, state, checked: 'yes' })
+  const pay = { id: w.id, state: 'Completed', ref: '098765432100', checked: 'yes', debit: '7000' }
+  await assert.rejects(admin.act('review', { ...pay, debit: '6000' }), /statement/)
+  await assert.rejects(admin.act('review', { ...pay, ref: report.ref }), /duplicate/)
+  assert.equal((await admin.act('review', pay)).reserveBalance, 0)
+  assert.equal((await a.load()).summary.amount, 0)
+  assert.equal((await b.load()).events.length, 0)
+})

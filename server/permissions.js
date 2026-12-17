@@ -1,7 +1,7 @@
 import { check } from './finance.js'
 import { adminActions } from './ledger.js'
 
-const investorActions = ['profile', 'submit', 'addPayer', 'withdraw', 'reroute']
+const investorActions = ['profile', 'submit', 'release', 'reportTransfer', 'addPayer', 'withdraw', 'reroute']
 const adminSessionSeconds = 30 * 60
 
 // identity is supplied only by the server after Firebase ID-token verification.

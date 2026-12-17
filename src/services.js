@@ -76,7 +76,7 @@ export async function api(data) {
   }
   let r, body
   try {
-    r = await fetch('/api/demo', {
+    r = await fetch('/api/account', {
       method: 'POST',
       redirect: 'error',
       cache: 'no-store',

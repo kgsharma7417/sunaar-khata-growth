@@ -163,8 +163,8 @@ export function Calculator() {
       <div className="hint">
         <Info size={18} />
         {t(
-          'Examples use proportional months. Actual demo requests use elapsed days before maturity. This estimate is not a guaranteed payment.',
-          'यह उदाहरण महीनों के अनुपात पर है। डेमो में समय से पहले निकासी की गणना दिनों से होती है। भुगतान की गारंटी नहीं है।',
+          'Examples use proportional months. Early withdrawal uses elapsed days. This estimate is not a guaranteed payment.',
+          'यह उदाहरण महीनों के अनुपात पर है। समय से पहले निकासी की गणना दिनों से होती है। भुगतान की गारंटी नहीं है।',
         )}
       </div>
     </>

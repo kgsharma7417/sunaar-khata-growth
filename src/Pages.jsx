@@ -42,7 +42,7 @@ function Profile() {
       <div className="between sectionTitle">
         <div>
           <h1>{t('Account details', 'खाते की जानकारी')}</h1>
-          <p>{t('Use fictional details for this demo.', 'इस डेमो में काल्पनिक जानकारी भरें।')}</p>
+          <p>{t('Use your name as it appears on your bank account.', 'बैंक खाते में दर्ज अपना नाम भरें।')}</p>
         </div>
       </div>
       <div className="cards profiles">
@@ -63,13 +63,13 @@ function Profile() {
             <input name="name" required maxLength="60" defaultValue={p.name} />
           </label>
           {p.email && <Row label={t('Email', 'ईमेल')}>{p.email}</Row>}
-          <Row label={t('Demo verification', 'डेमो सत्यापन')}>
+          <Row label={t('Admin review', 'एडमिन की जाँच')}>
             <Tag value={p.verified ? 'Completed' : 'Pending'} />
           </Row>
           <p>
             {t(
-              'Identity checks are simulated. Do not upload identity or bank documents.',
-              'सत्यापन केवल डेमो है। पहचान या बैंक दस्तावेज़ अपलोड न करें।',
+              'Changing your name requires another admin review. Never share passwords or an OTP.',
+              'नाम बदलने पर एडमिन दोबारा जाँच करेंगे। पासवर्ड या OTP कभी साझा न करें।',
             )}
           </p>
         </section>
@@ -102,7 +102,7 @@ function Profile() {
                 <input name="nominee" required maxLength="60" defaultValue={p.nominee?.name} />
               </label>
               <label>
-                {t('Test mobile', 'टेस्ट मोबाइल')}
+                {t('Mobile number', 'मोबाइल नंबर')}
                 <input
                   name="mobile"
                   required
@@ -157,7 +157,7 @@ function Payments() {
             />
             <select aria-label="Payment status" value={status} onChange={(e) => filter(e.target.value)}>
               <option value="">{t('All payments', 'सभी भुगतान')}</option>
-              {['Pending', 'Confirmed', 'Rejected'].map((v) => (
+              {['Reserved', 'Pending', 'Confirmed', 'Rejected', 'Cancelled'].map((v) => (
                 <option value={v} key={v}>
                   {tr(v)}
                 </option>
@@ -186,10 +186,17 @@ function Payments() {
             <button className="btn" onClick={() => open('paymentDetails', p)}>
               {t('View details', 'जानकारी देखें')}
             </button>
-            {!admin && p.status === 'Pending' && !p.payer && (
-              <button className="btn primary" onClick={() => open('addPayer', p)}>
-                {t('Add details', 'जानकारी जोड़ें')}
-              </button>
+            {p.status === 'Reserved' && (
+              <>
+                {!admin && (
+                  <button className="btn primary" onClick={() => open('reportTransfer', p)}>
+                    {t('Continue payment', 'भुगतान की जानकारी भरें')}
+                  </button>
+                )}
+                <button className="btn" onClick={() => open(admin ? 'releaseHold' : 'release', p)}>
+                  {t('Cancel reservation', 'आरक्षण रद्द करें')}
+                </button>
+              </>
             )}
             {p.investment && (
               <button
@@ -322,7 +329,7 @@ function Withdrawals() {
                   {money(d.items.find((i) => i.id === w.investment)?.amount, true)}
                 </Row>
                 <Row label={t('Interest', 'ब्याज') + ' · ' + w.rate + '%'}>{money(w.interest, true)}</Row>
-                <Row label={t('Cash payout', 'नकद भुगतान')}>
+                <Row label={t('Payout', 'भुगतान')}>
                   {money(w.cash, true)} · {tr(w.method)}
                 </Row>
                 {!!w.renewal && (
@@ -464,7 +471,7 @@ function Reports() {
         type: 'application/json',
       }),
     )
-    a.download = report + '-demo.json'
+    a.download = report + '.json'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 500)
   }
@@ -520,15 +527,15 @@ export function Support({ policy }) {
     [
       t('How is capital used?', 'राशि कहाँ लगती है?'),
       t(
-        'Sunaar Khata proposes lending against gold and silver jewellery. Capital is requested only for business needs. New investor money will not fund older payouts. Operator identity and shop address must be verified before launch.',
-        'सुनार खाता सोना और चाँदी गिरवी रखकर ऋण देने की योजना है। पूंजी केवल कारोबारी ज़रूरत के लिए होगी। पुराने भुगतान नए निवेश से नहीं होंगे। लॉन्च से पहले संचालक और दुकान के पते का सत्यापन बाकी है।',
+        'Capital is used for loans against gold and silver jewellery. Only transfer to the business account shown in your reservation. Check the account holder name first.',
+        'पूंजी का इस्तेमाल सोने और चाँदी के गहने गिरवी रखकर ऋण देने में होता है। अपनी रिक्वेस्ट में दिख रहे खाते का नाम जाँच कर ही पैसे भेजें।',
       ),
     ],
     [
       t('Funding & interest', 'फ़ंडिंग और ब्याज'),
       t(
-        'Minimum ₹2,000 per investment, up to the remaining round limit. Multiple investments are allowed. Proposed simple interest is 12% annually for 12 months, payable at maturity or eligible settlement. No monthly payouts.',
-        'न्यूनतम ₹2,000 और अधिकतम राउंड की शेष सीमा है। कई निवेश संभव हैं। 12 महीने पर 12% वार्षिक साधारण ब्याज प्रस्तावित है। भुगतान परिपक्वता या पात्र निपटान पर होगा, हर महीने नहीं।',
+        'Minimum ₹2,000 per investment, up to the remaining round limit. Multiple investments are allowed. Simple interest is 12% annually for 12 months, payable at maturity or eligible settlement. No monthly payouts.',
+        'न्यूनतम ₹2,000 और अधिकतम राउंड की शेष सीमा है। कई निवेश संभव हैं। 12 महीने पर 12% वार्षिक साधारण ब्याज है। भुगतान परिपक्वता या पात्र निपटान पर होगा, हर महीने नहीं।',
       ),
     ],
     [
@@ -541,22 +548,22 @@ export function Support({ policy }) {
     [
       t('How are estimates calculated?', 'अनुमान कैसे बनते हैं?'),
       t(
-        'The demo counts elapsed days from confirmation, divides by 365 and rounds to the nearest paisa. A month ends on the next calendar anniversary or month end. These conventions, leap years and the settlement cutoff await approval.',
-        'डेमो में पुष्टि के बाद के बीते दिन ÷ 365 और निकटतम पैसे तक राउंडिंग होती है। अगले महीने की वही तारीख या आखिरी दिन एक महीना माना है। ये नियम, लीप वर्ष और अंतिम निपटान तारीख तय होना बाकी हैं।',
+        'Interest starts on admin confirmation. Early settlement uses elapsed days divided by 365 and rounds to the nearest paisa. The one-month cutoff uses the calendar anniversary or month end.',
+        'एडमिन की पुष्टि से ब्याज शुरू होता है। जल्दी निकासी में बीते दिन ÷ 365 और निकटतम पैसे तक गणना होती है। अगले महीने की वही तारीख या आखिरी दिन एक महीना माना है।',
       ),
     ],
     [
       t('Renewals, methods & fees', 'नवीनीकरण, माध्यम और शुल्क'),
       t(
-        'At maturity withdraw in full, renew principal or renew principal plus interest. Renewal needs consent and an open round with capacity. Proposed methods are UPI, bank transfer and cash within applicable limits. No hidden or service fees are proposed. Taxes and deductions remain under review.',
-        'अवधि पूरी होने पर पूरी निकासी, मूलधन या ब्याज सहित नवीनीकरण चुनें। सहमति और राउंड में जगह आवश्यक है। UPI, बैंक ट्रांसफ़र और अनुमत सीमा में नकद प्रस्तावित हैं। कोई छिपा या सेवा शुल्क प्रस्तावित नहीं है। कर और कटौती की समीक्षा बाकी है।',
+        'At maturity withdraw in full, renew principal or renew principal plus interest. Renewal needs consent and an open round with capacity. Transfers use UPI or bank transfer. The admin checks statements and handles payouts manually to the verified payer.',
+        'अवधि पूरी होने पर पूरी निकासी, मूलधन या ब्याज सहित नवीनीकरण चुनें। सहमति और राउंड में जगह आवश्यक है। भुगतान UPI या बैंक से होता है। एडमिन स्टेटमेंट जाँचते हैं और मूल भुगतान करने वाले का खाता जाँच कर पैसे भेजते हैं।',
       ),
     ],
     [
       t('Privacy & nominee', 'गोपनीयता और नॉमिनी'),
       t(
-        'Use fictional records only. Demo profiles, nominees and transactions are kept locally or in a configured test database. Admin reviewers can see them. Never post private information in the WhatsApp group. Nominee claims would require document and succession review.',
-        'केवल काल्पनिक डेमो डेटा भरें। प्रोफ़ाइल, नॉमिनी और लेनदेन स्थानीय या टेस्ट डेटाबेस में रखे जाते हैं। प्रशासक इन्हें देख सकते हैं। WhatsApp समूह में निजी जानकारी न दें। नॉमिनी के दावे पर दस्तावेज़ और उत्तराधिकार सत्यापन आवश्यक होगा।',
+        'Firebase manages sign-in. Profiles, nominee details and transactions are stored on Cloudflare and visible to the account holder and authorised admin. Never post private information in the WhatsApp group. Nominee claims would require document and succession review.',
+        'लॉगिन Firebase से होता है। प्रोफ़ाइल, नॉमिनी और लेनदेन Cloudflare पर रखे जाते हैं और खाताधारक व एडमिन को दिखते हैं। WhatsApp समूह में निजी जानकारी न दें। नॉमिनी के दावे पर दस्तावेज़ और उत्तराधिकार सत्यापन आवश्यक होगा।',
       ),
     ],
   ]
@@ -564,14 +571,14 @@ export function Support({ policy }) {
     <>
       <p className="notice">
         {t(
-          'Internal demo only. No offer or guaranteed return. Defaults, metal price changes, delayed recovery, fraud, data risks, expenses and simultaneous withdrawals can cause payment delays or loss of principal. Legal and financial review is pending.',
-          'केवल आंतरिक डेमो। कोई निवेश प्रस्ताव या गारंटी नहीं। ऋण चूक, धातु की कीमत, वसूली में देरी, धोखाधड़ी, डेटा जोखिम, खर्च और एक साथ निकासी से भुगतान में देरी या मूलधन का नुकसान हो सकता है। कानूनी और वित्तीय समीक्षा बाकी है।',
+          'Returns are not guaranteed. Defaults, metal price changes, delayed recovery, fraud, data risks, expenses and simultaneous withdrawals can cause payment delays or loss of principal.',
+          'ब्याज की गारंटी नहीं है। ऋण चूक, धातु की कीमत, वसूली में देरी, धोखाधड़ी, डेटा जोखिम, खर्च और एक साथ निकासी से भुगतान में देरी या मूलधन का नुकसान हो सकता है।',
         )}
       </p>
       <section className="card">
         <h2>
           {policy
-            ? t('Draft terms & privacy', 'प्रस्तावित शर्तें और गोपनीयता')
+            ? t('Terms & privacy · SK-1', 'शर्तें और गोपनीयता · SK-1')
             : t('Frequently asked questions', 'सामान्य सवाल')}
         </h2>
         {faqs.map(([q, a], i) => (
@@ -617,12 +624,12 @@ export default function Pages({ page }) {
                     )
                   : d.rounds.some((r) => r.status === 'Open')
                     ? t(
-                        'Choose an open round and select “Invest in demo”. The minimum is ₹2,000.',
-                        'खुले राउंड में “डेमो निवेश करें” दबाएँ। कम से कम ₹2,000 की रकम भरें।',
+                        'Choose an open round. Reserve at least ₹2,000 before transferring money.',
+                        'खुले राउंड में “निवेश करें” दबाएँ। भुगतान से पहले कम से कम ₹2,000 की रकम तय करें।',
                       )
                     : t(
                         'No round is open. You can invest here when the admin opens a round.',
-                        'अभी निवेश बंद है। एडमिन के राउंड खोलते ही आप यहाँ डेमो निवेश कर सकेंगे।',
+                        'अभी निवेश बंद है। एडमिन के राउंड खोलते ही आप यहाँ निवेश कर सकेंगे।',
                       )}
               </p>
             </div>
@@ -649,8 +656,8 @@ export default function Pages({ page }) {
           <div className="hint">
             <Info size={18} />
             {t(
-              'The available balance is the most you can enter. This is a simulation. No real money is accepted.',
-              'राउंड में जितनी रकम बाकी है, आप उतने तक की रिक्वेस्ट भेज सकते हैं। यह डेमो है, पैसे न भेजें।',
+              'Pay only to the account shown for your reservation. Once paid, submit the UTR below.',
+              'रकम तय करने पर जो खाता दिखे, उसी में पैसे भेजें। फिर नीचे अपनी रिक्वेस्ट में UTR भरें।',
             )}
           </div>
           <Payments />

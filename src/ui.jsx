@@ -18,6 +18,11 @@ export const date = (s, hi = false, year = true) =>
     timeZone: 'UTC',
   })
 export const words = {
+  Reserved: 'रकम आरक्षित',
+  Cancelled: 'रद्द',
+  release: 'आरक्षण रद्द',
+  releaseHold: 'आरक्षण हटाया',
+  reportTransfer: 'भुगतान की जानकारी',
   Active: 'सक्रिय',
   Open: 'खुला',
   Closed: 'बंद',
@@ -177,30 +182,19 @@ export function Transactions({ events, short = false }) {
     </div>
   )
 }
-export function Method({ value, onChange, label }) {
+export function Method({ value, onChange, label, methods = ['UPI', 'Bank transfer'] }) {
   const { t, tr } = useUI()
   return (
     <label>
       {label ?? t('Method', 'तरीका')}
       <select name="method" value={value} onChange={onChange}>
-        {['UPI', 'Bank transfer', 'Cash'].map((m) => (
+        {methods.map((m) => (
           <option key={m} value={m}>
             {tr(m)}
           </option>
         ))}
       </select>
     </label>
-  )
-}
-export function Demo() {
-  const { t } = useUI()
-  return (
-    <p className="notice">
-      {t(
-        'Simulation only. Use fictional details. No money will move.',
-        'केवल डेमो है। काल्पनिक जानकारी दें। कोई वास्तविक लेनदेन नहीं होगा।',
-      )}
-    </p>
   )
 }
 export function Stats({ rows }) {

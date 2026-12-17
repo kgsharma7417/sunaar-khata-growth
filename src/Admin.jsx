@@ -92,11 +92,7 @@ export function Investors() {
               <button className="btn" onClick={() => open('history', p)}>
                 {t('History', 'इतिहास')}
               </button>
-              <button
-                className="btn"
-                disabled={busy || p.verified}
-                onClick={() => run({ type: 'verify', user: p.id })}
-              >
+              <button className="btn" disabled={busy || p.verified} onClick={() => open('verify', p)}>
                 {p.verified ? t('Reviewed', 'जाँच पूरी') : t('Review profile', 'प्रोफ़ाइल जाँचें')}
               </button>
             </div>
@@ -184,7 +180,9 @@ function Queue() {
           </div>
           <div>
             <b>{money(row.total ?? row.amount, true)}</b>
-            <small>{row.kind ? tr(row.kind) : [tr(row.method), row.source].filter(Boolean).join(' · ')}</small>
+            <small>
+              {row.kind ? tr(row.kind) : [tr(row.method), row.source].filter(Boolean).join(' · ')}
+            </small>
           </div>
           <Tag value={row.status} />
           {row.needsRound ? (
@@ -276,6 +274,14 @@ export default function Admin() {
           </button>
         </div>
       </div>
+      {d.users.some((p) => !p.verified) && (
+        <div className="notice between">
+          <span>
+            {t('Profiles awaiting review', 'प्रोफ़ाइल जाँच बाकी')} · {d.users.filter((p) => !p.verified).length}
+          </span>
+          <Link to="admin-users">{t('Review investors', 'निवेशक जाँचें')}</Link>
+        </div>
+      )}
       <div className="metrics">
         {metrics.map(([Icon, label, val, to, desc]) => (
           <a className="card" key={label} href={'#admin-' + to}>

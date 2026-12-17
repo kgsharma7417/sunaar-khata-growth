@@ -15,11 +15,18 @@ import { month } from '../server/finance'
 import { artwork } from './services'
 
 function StartInvestment({ rounds }) {
-  const { t, open } = useUI()
+  const { t, open, d } = useUI()
+  const held = d.payments.find((p) => p.status === 'Reserved')
+  if (held)
+    return (
+      <button className="btn primary" onClick={() => open('reportTransfer', held)}>
+        {t('Continue payment', 'भुगतान की जानकारी भरें')}
+      </button>
+    )
   if (rounds.length === 1)
     return (
       <button className="btn primary" onClick={() => open('submit', rounds[0])}>
-        {t('Invest in demo', 'डेमो निवेश करें')}
+        {t('Invest now', 'निवेश करें')}
         <ArrowRight size={17} />
       </button>
     )
@@ -147,6 +154,11 @@ export function RoundCard({ r, compact = false, openRounds }) {
           {t('Min.', 'कम से कम')} <b>₹2,000</b>
         </span>
       </div>
+      {!!r.held && (
+        <small>
+          {t('Reserved', 'आरक्षित रकम')} · {money(r.held, true)}
+        </small>
+      )}
       {r.status === 'Review' && (
         <p className="muted">
           {t('Balance below minimum. Policy pending.', 'शेष राशि न्यूनतम से कम है। निर्णय बाकी है।')}
@@ -187,7 +199,8 @@ export function RoundCard({ r, compact = false, openRounds }) {
 }
 
 export function Chart() {
-  const { d, t, hi, hidden } = useUI()
+  const { d, t, hi, hidden, open } = useUI()
+  const held = d.payments.find((p) => p.status === 'Reserved')
   const [period, setPeriod] = useState(6)
   const [hover, point] = useState(null)
   const start = month(d.date, -period)
@@ -365,7 +378,8 @@ export function InvestmentTable({ items, home = false }) {
   )
 }
 export default function Dashboard() {
-  const { d, t, hi, hidden } = useUI()
+  const { d, t, hi, hidden, open } = useUI()
+  const held = d.payments.find((p) => p.status === 'Reserved')
   const s = d.summary
   const openRounds = d.rounds.filter((r) => r.status === 'Open')
   const waiting = d.payments.filter((p) => p.status === 'Pending').length
@@ -381,6 +395,28 @@ export default function Dashboard() {
           {date(d.date, hi)}
         </span>
       </div>
+      {held && (
+        <div className="notice between investmentPending">
+          <span>
+            {money(held.amount, true)} ·{' '}
+            {t(
+              'Reserved. If you paid, submit your UTR. Do not pay twice.',
+              'रकम तय हो गई है। पैसे भेज दिए हैं तो UTR भरें। दोबारा भुगतान न करें।',
+            )}
+          </span>
+          <button className="textLink" onClick={() => open('reportTransfer', held)}>
+            {t('Continue payment', 'भुगतान की जानकारी भरें')}
+          </button>
+        </div>
+      )}
+      {!d.profile.verified && (
+        <div className="notice between">
+          <span>
+            {t('Your profile is waiting for admin review.', 'एडमिन की तरफ़ से आपकी प्रोफ़ाइल की जाँच बाकी है।')}
+          </span>
+          <Link to="profile">{t('Review profile', 'प्रोफ़ाइल देखें')}</Link>
+        </div>
+      )}
       {waiting > 0 && (
         <div className="notice between investmentPending">
           <span>

@@ -13,8 +13,9 @@ function transaction(s, owner, type, amount, method, date, investment, ref = ran
   s.events.unshift(event)
   return event
 }
-function issue(s, owner, r, amount, method, date, ref) {
-  capacity(r, amount, date)
+function issue(s, owner, r, amount, method, date, ref, held = false) {
+  if (held) check(r.confirmed + amount + r.held <= r.target, 'limit')
+  else capacity(r, amount, date)
   r.confirmed += amount
   const key = id('INV', s.items.length + 1)
   const payment = transaction(
@@ -124,11 +125,45 @@ function reference(s, value) {
     .trim()
     .toUpperCase()
   check(/^[A-Z0-9_-]{4,45}$/.test(ref), 'reference')
-  check(![...s.payments, ...s.events].some((e) => e.ref.toUpperCase() === ref), 'duplicate')
+  if (s.live) validateUTR(ref)
+  check(
+    ![...s.payments, ...s.events].some((e) => e.status !== 'Rejected' && e.ref?.toUpperCase() === ref),
+    'duplicate',
+  )
   return ref
 }
+function validateUTR(ref) {
+  check(/^(?!DEMO|TEST)(?=.*[0-9])[A-Z0-9]{8,35}$/.test(ref), 'reference')
+}
+function recipient(a) {
+  const value = { name: text(a.payee) }
+  check(/\p{L}/u.test(value.name) && a.checked === 'yes', 'destination')
+  if (a.upi) {
+    check(typeof a.upi === 'string' && /^[a-z0-9._-]{2,100}@[a-z0-9]{2,64}$/i.test(a.upi), 'destination')
+    value.upi = a.upi
+  }
+  if (a.account || a.ifsc || a.repeatAccount) {
+    check(
+      typeof a.account === 'string' &&
+        /^\d{6,22}$/.test(a.account) &&
+        a.account === a.repeatAccount &&
+        typeof a.ifsc === 'string' &&
+        /^[A-Z]{4}0[A-Z0-9]{6}$/i.test(a.ifsc),
+      'destination',
+    )
+    value.account = a.account
+    value.ifsc = a.ifsc.toUpperCase()
+  }
+  check(value.upi || value.account, 'destination')
+  return value
+}
 function text(value) {
-  check(typeof value === 'string' && value.trim().length > 0 && value.length <= 60)
+  check(
+    typeof value === 'string' &&
+      value.trim().length > 0 &&
+      value.length <= 60 &&
+      !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value),
+  )
   return value.trim()
 }
 function payerDetails(action) {
@@ -139,9 +174,19 @@ function payerDetails(action) {
   }
   return { payer, source }
 }
-export const adminActions = ['round', 'state', 'payment', 'review', 'settle', 'reserve', 'clock', 'verify']
+export const adminActions = [
+  'round',
+  'state',
+  'payment',
+  'review',
+  'settle',
+  'reserve',
+  'clock',
+  'verify',
+  'releaseHold',
+]
 export function change(s, a, user, admin = false) {
-  check(a.revision === s.revision, 'stale')
+  check(a.revision === s.revision || (s.live && a.type === 'reportTransfer'), 'stale')
   if (adminActions.includes(a.type)) check(admin, 'denied')
   const r = get(s.rounds, a.round)
   const i = get(s.items, a.investment)
@@ -150,6 +195,13 @@ export function change(s, a, user, admin = false) {
   switch (a.type) {
     case 'profile': {
       const p = get(s.users, user)
+      if (s.live && p.name !== text(a.name)) {
+        check(
+          !s.payments.some((p) => p.owner === user && ['Reserved', 'Pending'].includes(p.status)),
+          'reserved',
+        )
+        p.verified = false
+      }
       p.name = text(a.name)
       if (a.nominee) {
         check(/^[6-9]\d{9}$/.test(a.mobile), 'mobile')
@@ -158,6 +210,7 @@ export function change(s, a, user, admin = false) {
       break
     }
     case 'verify':
+      if (s.live) check(a.checked === 'yes', 'consent')
       check(get(s.users, a.user) && !get(s.users, a.user).verified)
       get(s.users, a.user).verified = true
       subject = a.user
@@ -165,7 +218,12 @@ export function change(s, a, user, admin = false) {
     case 'round': {
       const amount = paise(a.amount)
       check(amount >= MIN && validDate(a.start) && a.start >= date && validDate(a.end) && a.end >= a.start)
-      subject = round(s, amount, a.start, a.end).id
+      const created = round(s, amount, a.start, a.end)
+      if (s.live) {
+        created.recipient = recipient(a)
+        created.held = 0
+      }
+      subject = created.id
       break
     }
     case 'state':
@@ -182,6 +240,33 @@ export function change(s, a, user, admin = false) {
       const amount = paise(a.amount)
       capacity(r, amount, date)
       check(methods.includes(a.method))
+      if (s.live) {
+        const investor = get(s.users, user)
+        check(investor.verified, 'reviewRequired')
+        check(a.consent === 'yes', 'consent')
+        check(!s.payments.some((p) => p.owner === user && p.status === 'Reserved'), 'reserved')
+        check(
+          a.method === 'UPI' ? r.recipient.upi : a.method === 'Bank transfer' && r.recipient.account,
+          'destination',
+        )
+        subject = id('PAY', s.payments.length + 1)
+        r.held += amount
+        const { name, upi, account, ifsc } = r.recipient
+        s.payments.unshift({
+          id: subject,
+          owner: user,
+          round: r.id,
+          amount,
+          method: a.method,
+          recipient: a.method === 'UPI' ? { name, upi } : { name, account, ifsc },
+          investorName: investor.name,
+          date,
+          status: 'Reserved',
+          terms: 'SK-1',
+          reservedAt: new Date().toISOString(),
+        })
+        break
+      }
       const ref = reference(s, a.ref)
       subject = id('PAY', s.payments.length + 1)
       s.payments.unshift({
@@ -199,7 +284,29 @@ export function change(s, a, user, admin = false) {
       })
       break
     }
+    case 'reportTransfer':
+    case 'releaseHold':
+    case 'release': {
+      const p = get(s.payments, a.id)
+      check(s.live && p?.status === 'Reserved' && (p.owner === user || (a.type === 'releaseHold' && admin)))
+      subject = p.id
+      if (a.type === 'reportTransfer') {
+        check(a.sent === 'yes', 'consent')
+        Object.assign(p, payerDetails(a), {
+          ref: reference(s, a.ref),
+          status: 'Pending',
+          submittedAt: new Date().toISOString(),
+        })
+      } else {
+        check(a.unpaid === 'yes', 'consent')
+        get(s.rounds, p.round).held -= p.amount
+        p.status = 'Cancelled'
+        p.cancelledAt = new Date().toISOString()
+      }
+      break
+    }
     case 'addPayer': {
+      check(!s.live)
       // Existing pending requests may be completed once, without rewriting the original terms.
       const payment = get(s.payments, a.id)
       check(payment?.owner === user && payment.status === 'Pending' && !payment.payer)
@@ -211,8 +318,23 @@ export function change(s, a, user, admin = false) {
       const p = get(s.payments, a.id)
       check(p?.status === 'Pending' && ['Confirmed', 'Rejected'].includes(a.state))
       subject = p.id
+      const target = get(s.rounds, p.round)
+      if (s.live) {
+        check(target.held >= p.amount && a.checked === 'yes', 'statement')
+        if (a.state === 'Confirmed') {
+          check(
+            typeof a.statementRef === 'string' &&
+              a.statementRef.trim().toUpperCase() === p.ref &&
+              paise(a.credit) === p.amount,
+            'statement',
+          )
+          p.statementChecked = true
+        } else p.reason = text(a.reason)
+        target.held -= p.amount
+      }
       if (a.state === 'Confirmed') {
-        const item = issue(s, p.owner, get(s.rounds, p.round), p.amount, p.method, date, p.ref)
+        const item = issue(s, p.owner, target, p.amount, p.method, date, p.ref, s.live)
+        if (s.live) item.originalRef = p.ref
         p.investment = item.id
       }
       p.reviewed = date
@@ -224,6 +346,10 @@ export function change(s, a, user, admin = false) {
     case 'settle': {
       const shop = a.type === 'settle'
       check(i && !i.closed && !pending(s, i) && (shop || i.owner === user) && methods.includes(a.method))
+      if (s.live) {
+        check(['UPI', 'Bank transfer'].includes(a.method))
+        if (!shop && a.kind !== 'Full') check(a.consent === 'yes', 'consent')
+      }
       const q = quote(i, date, shop ? 'shop' : 'investor')
       check(q.rate !== null, 'undecided')
       const kind = shop ? 'Settlement' : a.kind
@@ -236,6 +362,7 @@ export function change(s, a, user, admin = false) {
         id: subject,
         owner: i.owner,
         investment: i.id,
+        ...(s.live ? { originalRef: i.originalRef, requestedAt: new Date().toISOString() } : {}),
         method: kind === 'Total' ? 'Renewal' : a.method,
         date,
         status: 'Requested',
@@ -250,7 +377,7 @@ export function change(s, a, user, admin = false) {
       check(w && w.owner === user && w.status !== 'Completed' && w.round)
       const { renewal } = split(w)
       const prev = get(s.rounds, w.round)
-      check(status(prev, date) !== 'Open' || prev.target - prev.confirmed < renewal)
+      check(status(prev, date) !== 'Open' || prev.target - prev.confirmed - (prev.held || 0) < renewal)
       capacity(r, renewal, date)
       w.round = r.id
       w.status = 'Requested'
@@ -268,12 +395,20 @@ export function change(s, a, user, admin = false) {
       }
       check(next[w?.status]?.includes(a.state))
       subject = w.id
+      if (s.live && a.state === 'Processing' && split(w).cash) {
+        check(a.checked === 'yes', 'consent')
+        const committed = s.requests
+          .filter((row) => row.status === 'Processing')
+          .reduce((n, row) => n + split(row).cash, 0)
+        check((s.reserves[0]?.amount ?? 0) >= split(w).cash + committed, 'reserve')
+      }
       if (a.state === 'Completed') {
         const old = get(s.items, w.investment)
         check(!old.closed)
         const { cash, renewal } = split(w)
         if (renewal) capacity(get(s.rounds, w.round), renewal, date)
         if (cash) {
+          if (s.live) check(a.checked === 'yes' && paise(a.debit) === cash, 'statement')
           const ref = reference(s, a.ref)
           check((s.reserves[0]?.amount ?? 0) >= cash, 'reserve')
           transaction(s, w.owner, renewal ? 'Interest' : 'Withdrawal', cash, w.method, date, old.id, ref)
@@ -282,18 +417,28 @@ export function change(s, a, user, admin = false) {
         }
         if (renewal) {
           const item = issue(s, w.owner, get(s.rounds, w.round), renewal, 'Renewal', date)
+          if (s.live) item.originalRef = old.originalRef
           w.renewed = item.id
           w.ref ||= item.ref
         }
         old.closed = date
         old.paid = w.kind === 'Total' ? 0 : w.interest
         old.reinvested = w.kind === 'Total' ? w.interest : 0
+        if (s.live) w.completedAt = new Date().toISOString()
         w.completed = date
       }
       w.status = a.state
       break
     }
     case 'reserve':
+      if (s.live)
+        check(
+          paise(a.amount) >=
+            s.requests
+              .filter((row) => row.status === 'Processing')
+              .reduce((n, row) => n + split(row).cash, 0),
+          'reserve',
+        )
       s.reserves.unshift({ date, amount: paise(a.amount) })
       break
     case 'clock':
@@ -309,6 +454,7 @@ export function change(s, a, user, admin = false) {
     date,
     actor: admin ? 'Admin' : user,
     actorId: user,
+    ...(s.live ? { at: new Date().toISOString() } : {}),
     type: a.type,
     subject,
     state: ['review', 'payment', 'state'].includes(a.type)
@@ -356,7 +502,9 @@ export function view(s, user, admin = false) {
     const needsRound =
       !!renewal &&
       w.status !== 'Completed' &&
-      (!target || status(target, s.date) !== 'Open' || target.target - target.confirmed < renewal)
+      (!target ||
+        status(target, s.date) !== 'Open' ||
+        target.target - target.confirmed - (target.held || 0) < renewal)
     const timeline = [{ date: w.date, status: 'Requested' }]
     for (const entry of s.audit.filter((a) => a.subject === w.id).reverse()) {
       if (entry.type === 'review') timeline.push({ date: entry.date, status: entry.state })
@@ -419,7 +567,19 @@ export function view(s, user, admin = false) {
     requests,
     events,
     payments,
-    rounds: s.rounds.map((r) => ({ ...r, status: status(r, s.date), remaining: r.target - r.confirmed })),
+    rounds: s.rounds.map((r) => {
+      const { recipient, ...summary } = r
+      const methods = recipient
+        ? [recipient.upi && 'UPI', recipient.account && 'Bank transfer'].filter(Boolean)
+        : undefined
+      return {
+        ...summary,
+        ...(methods ? { methods } : {}),
+        ...(admin && recipient ? { recipient } : {}),
+        status: status(r, s.date),
+        remaining: r.target - r.confirmed - (r.held || 0),
+      }
+    }),
     chart: series(s, items),
     summary: {
       amount: total(active, 'amount'),

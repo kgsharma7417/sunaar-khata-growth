@@ -7,7 +7,6 @@ import {
   CalendarDays,
   Wallet,
   Calculator as Calc,
-  FlaskConical,
 } from 'lucide-react'
 import { app, artwork, emailAccess, googleAccess } from './services'
 import { useUI } from './ui'
@@ -219,10 +218,6 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
           <>
             <section className={'intro ' + (access ? 'accessMode' : '')}>
               <div className="introText">
-                <span className="demo">
-                  <FlaskConical size={15} />
-                  {t('Demo only', 'केवल डेमो')}
-                </span>
                 <h1>
                   Sunaar Khata
                   <br />
@@ -230,8 +225,8 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
                 </h1>
                 <p>
                   {t(
-                    'Explore how funding rounds, interest and withdrawals work in our proposed gold and silver jewellery lending business.',
-                    'हमारे प्रस्तावित सोना और चाँदी गिरवी ऋण कारोबार में फ़ंडिंग, ब्याज और निकासी का तरीका समझें।',
+                    'Sign in to view open rounds, track investments and request withdrawals. Payments are checked against bank statements.',
+                    'लॉगिन करके खुले राउंड देखें, अपने निवेश पर नज़र रखें और निकासी की रिक्वेस्ट भेजें। एडमिन बैंक स्टेटमेंट से भुगतान जाँचते हैं।',
                   )}
                 </p>
                 <div className="actions">
@@ -280,7 +275,7 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
             <div className="termsStrip">
               {[
                 [Wallet, '₹2,000', t('Minimum per investment', 'न्यूनतम निवेश')],
-                [Layers, '12%', t('Proposed annual simple interest', 'प्रस्तावित वार्षिक साधारण ब्याज')],
+                [Layers, '12%', t('Annual simple interest', 'वार्षिक साधारण ब्याज')],
                 [
                   CalendarDays,
                   t('12 months', '12 महीने'),
@@ -300,8 +295,8 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
             </div>
             <p className="riskText">
               {t(
-                'No real deposits are accepted. Returns are estimates. Delayed payments and loss of principal are possible.',
-                'वास्तविक निवेश बंद है। ब्याज अनुमानित है। भुगतान में देरी या मूलधन का नुकसान संभव है।',
+                'Returns are estimates. Delayed payments and loss of principal are possible.',
+                'ब्याज अनुमानित है। भुगतान में देरी या मूलधन का नुकसान संभव है।',
               )}{' '}
               <a className="gold" href="#terms">
                 {t('Read risk disclosures', 'जोखिम पढ़ें')} ↗

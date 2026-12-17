@@ -37,9 +37,11 @@ function processAction(s, a, identity, rights) {
   return { ...view(s, owner, admin), canAdmin, admin, expiresAt }
 }
 
-export function update(saved, action, auth, rights) {
+export function update(saved, action, auth, rights, live = false) {
   const date = today()
   const s = saved || emptyLedger(date)
+  check(!saved || Boolean(saved.live) === live, 'connection')
+  if (live) s.live = true
   const prior = s.revision
 
   if (s.date !== date) {

@@ -17,5 +17,8 @@ await writeFile(
 `,
 )
 // Only the API route needs a Pages Function. Keep all static content on Pages.
-await writeFile('dist/_routes.json', JSON.stringify({ version: 1, include: ['/api/demo'], exclude: [] }))
+await writeFile(
+  'dist/_routes.json',
+  JSON.stringify({ version: 1, include: ['/api/account', '/api/demo'], exclude: [] }),
+)
 await writeFile('dist/404.html', '<!doctype html><title>Not found</title><a href="/">Sunaar Khata</a>')

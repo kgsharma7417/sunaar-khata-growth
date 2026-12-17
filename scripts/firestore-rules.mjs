@@ -18,7 +18,7 @@ import { getFirestore as getAdminStore } from 'firebase-admin/firestore'
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8198', 'Run npm run test:rules')
 setLogLevel('silent') // Permission denials are expected and asserted below.
 const projectId = 'demo-sunaar-khata'
-const path = 'growthDemo/accounts-v2'
+const path = 'growthAccounts/manual-v1'
 const server = initializeAdmin({ projectId })
 const ledger = getAdminStore(server).doc(path)
 const fixture = { revision: 1, users: [] }
@@ -31,8 +31,8 @@ async function checkClient(name, mockUserToken) {
     const ref = doc(db, path)
     const denied = { code: 'permission-denied' }
     await assert.rejects(getDoc(ref), denied)
-    await assert.rejects(getDocs(collection(db, 'growthDemo')), denied)
-    await assert.rejects(setDoc(doc(db, 'growthDemo/new'), fixture), denied)
+    await assert.rejects(getDocs(collection(db, 'growthAccounts')), denied)
+    await assert.rejects(setDoc(doc(db, 'growthAccounts/new'), fixture), denied)
     await assert.rejects(updateDoc(ref, { revision: 2 }), denied)
     await assert.rejects(deleteDoc(ref), denied)
     await assert.rejects(setDoc(doc(ref, 'audit/entry'), fixture), denied)

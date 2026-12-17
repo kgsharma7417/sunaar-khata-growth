@@ -50,11 +50,12 @@ export function status(r, date) {
   if (r.state === 'Closed' || r.end < date) return 'Closed'
   if (r.state === 'Paused') return 'Paused'
   if (r.start > date) return 'Scheduled'
+  if (r.held && r.target - r.confirmed - r.held < MIN) return 'Reserved'
   return r.target - r.confirmed < MIN ? 'Review' : 'Open'
 }
 export function capacity(round, amount, today) {
   check(round && status(round, today) === 'Open', 'unavailable')
-  check(amount >= MIN && amount <= round.target - round.confirmed, 'limit')
+  check(amount >= MIN && amount <= round.target - round.confirmed - (round.held || 0), 'limit')
 }
 export function illustration({ capital, deployed, expenses, losses }) {
   const p = paise(capital),

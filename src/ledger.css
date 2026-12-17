@@ -378,3 +378,60 @@ td small {
     font-size: 17px;
   }
 }
+
+.transferDetails {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.transferDetails .row {
+  gap: 12px;
+}
+
+.stack.transferForm,
+.stack.statementForm {
+  gap: 12px;
+}
+.transferForm .row,
+.statementForm .row {
+  padding-block: 5px;
+}
+.transferForm .transferDetails {
+  padding: 8px 12px;
+  background: #242119;
+  border: 1px solid #53472b;
+  border-radius: 10px;
+}
+.transferForm .transferDetails strong {
+  color: var(--gold);
+}
+.transferForm .actions .btn.primary {
+  flex: 1;
+}
+.transferForm p,
+.transferForm label {
+  line-height: 1.45;
+}
+.transferForm label small {
+  margin-top: 3px;
+}
+.transferForm h3 {
+  margin: 0;
+}
+@media (min-width: 800px) {
+  dialog:has(.statementForm) {
+    width: min(860px, 94vw);
+  }
+  .stack.statementForm {
+    display: grid;
+    grid-template-columns: 1.12fr 1fr;
+    gap: 14px 30px;
+    align-content: start;
+  }
+  .statementForm .paymentDetails {
+    grid-column: 1;
+    grid-row: 1/8;
+  }
+  .statementForm > :not(.paymentDetails) {
+    grid-column: 2;
+  }
+}

@@ -1,8 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // growthDemo/accounts-v2 contains every investor's records.
-    // Both portals use /api/demo. Only the server accesses Firestore via the Admin SDK.
+    // Local Firestore ledgers are server-only. The public portal uses Cloudflare D1.
     match /{document=**} {
       allow read, write: if false;
     }

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { ChevronRight, Printer } from 'lucide-react'
-import { Modal, Row, Tag, Demo, Empty, Method, Transactions, money, date, useUI } from './ui'
+import { Modal, Row, Tag, Empty, Method, Transactions, money, date, useUI } from './ui'
 import { InvestmentTable } from './Dashboard'
-import { PayerFields, PaymentDetails, referenceLabel } from './PaymentDetails'
+import { PaymentDetails } from './PaymentDetails'
+import { Destination, Transfer, Consent, Statement, Payout } from './Transfer'
 
 function Investment({ i, certificate }) {
   const { t, d, admin, hi, tr, open } = useUI()
@@ -12,9 +13,12 @@ function Investment({ i, certificate }) {
     <div className="stack">
       {certificate && (
         <>
-          <h2 className="gold">Sunaar Khata · {t('Draft certificate', 'प्रस्तावित प्रमाणपत्र')}</h2>
+          <h2 className="gold">Sunaar Khata · {t('Investment record', 'निवेश रिकॉर्ड')}</h2>
           <p>
-            {t('DEMO · No payment guarantee or proof of funds.', 'डेमो · भुगतान की गारंटी या धन का प्रमाण नहीं।')}
+            {t(
+              'Returns are estimates. This record does not guarantee repayment.',
+              'ब्याज अनुमानित है। इस रिकॉर्ड से भुगतान की गारंटी नहीं मिलती।',
+            )}
           </p>
         </>
       )}
@@ -38,7 +42,7 @@ function Investment({ i, certificate }) {
         {request ? (
           <>
             <Row label={tr(request.kind) + ' · ' + request.id}>{tr(request.status)}</Row>
-            <Row label={t('Cash payout', 'नकद भुगतान')}>{money(request.cash, true)}</Row>
+            <Row label={t('Payout', 'भुगतान')}>{money(request.cash, true)}</Row>
             {!!request.renewal && (
               <Row label={t('Renewal', 'नवीनीकरण')}>
                 {money(request.renewal, true)} {request.renewed}
@@ -64,7 +68,7 @@ function Investment({ i, certificate }) {
         {certificate && (
           <>
             <Row label={t('Verification ID', 'सत्यापन आईडी')}>{i.verification}</Row>
-            <Row label={t('Terms', 'शर्तें')}>SK-DEMO-2027 · v1</Row>
+            <Row label={t('Terms', 'शर्तें')}>SK-1</Row>
           </>
         )}
       </div>
@@ -115,16 +119,17 @@ export default function Dialogs({ type, item: i, extra }) {
   const [kind, choose] = useState('Full')
   const [start, setStart] = useState(d.date)
   const [query, search] = useState('')
-  const [method, setMethod] = useState('UPI')
-  const [demoRef] = useState(() => 'DEMO-' + crypto.randomUUID().slice(0, 18).toUpperCase())
   const titles = {
     reroute: t('Change renewal round', 'नवीनीकरण राउंड बदलें'),
     choose: t('Select an investment', 'निवेश चुनें'),
     item: i?.id,
     certificate: i?.id,
     alerts: t('Notifications', 'सूचनाएँ'),
-    submit: t('Demo investment', 'डेमो निवेश करें'),
-    addPayer: t('Add payment details', 'भुगतान की जानकारी जोड़ें'),
+    submit: t('Reserve an amount', 'रकम चुनें'),
+    reportTransfer: t('Payment details', 'भुगतान की जानकारी'),
+    release: t('Cancel reservation', 'आरक्षण रद्द करें'),
+    releaseHold: t('Release reservation', 'आरक्षण हटाएँ'),
+    verify: t('Review profile', 'प्रोफ़ाइल जाँचें'),
     paymentDetails: t('Payment details', 'भुगतान की जानकारी'),
     withdraw: t('Withdrawal request', 'निकासी अनुरोध'),
     settle: t('Shop settlement', 'दुकान द्वारा निपटान'),
@@ -139,14 +144,6 @@ export default function Dialogs({ type, item: i, extra }) {
   let body,
     action = null,
     blocked = false
-  const ref = (
-    <label>
-      {type === 'submit'
-        ? referenceLabel(method, t)
-        : t('Demo number (already filled in)', 'डेमो नंबर (पहले से भरा है)')}
-      <input required name="ref" pattern="[A-Za-z0-9_\-]{4,45}" defaultValue={demoRef} />
-    </label>
-  )
   const amount = (
     <label>
       {type === 'submit' ? t('Investment (₹)', 'कितने रुपये?') : t('Amount (₹)', 'राशि (₹)')}
@@ -178,6 +175,21 @@ export default function Dialogs({ type, item: i, extra }) {
     </label>
   )
   switch (type) {
+    case 'verify':
+      action = { type, user: i.id }
+      body = (
+        <>
+          <Row label={i.id}>{i.name}</Row>
+          <Row label={t('Email', 'ईमेल')}>{i.email}</Row>
+          <Consent name="checked">
+            {t(
+              'I independently verified the investor and their eligibility. This enables investment requests.',
+              'मैंने निवेशक की पहचान और पात्रता अलग से जाँच ली है। अब वे निवेश की रिक्वेस्ट भेज सकेंगे।',
+            )}
+          </Consent>
+        </>
+      )
+      break
     case 'history':
       body = (
         <>
@@ -276,21 +288,27 @@ export default function Dialogs({ type, item: i, extra }) {
         </div>
       )
       break
-    case 'addPayer':
+    case 'reportTransfer':
+      action = { type, id: i.id }
+      body = <Transfer p={i} />
+      break
+    case 'releaseHold':
+    case 'release':
       action = { type, id: i.id }
       body = (
         <>
-          <Row label={i.id}>
-            {money(i.amount, true)} · {tr(i.method)}
-          </Row>
-          <Row label={referenceLabel(i.method, t)}>{i.ref}</Row>
-          <PayerFields method={i.method} />
-          <p>
-            {t(
-              'Check the name before saving. You can add these details only once.',
-              'नाम जाँच लें। यह जानकारी सिर्फ़ एक बार जोड़ सकते हैं।',
-            )}
-          </p>
+          <Row label={i.id}>{money(i.amount, true)}</Row>
+          <Consent name="unpaid">
+            {admin
+              ? t(
+                  'I confirmed with the investor and checked the bank. No transfer is pending or received.',
+                  'निवेशक और बैंक से जाँच ली है। कोई भुगतान बाकी नहीं है और रकम नहीं मिली है।',
+                )
+              : t(
+                  'I have not sent money. No transfer is pending.',
+                  'मैंने पैसे नहीं भेजे हैं और कोई भुगतान अटका नहीं है।',
+                )}
+          </Consent>
         </>
       )
       break
@@ -299,7 +317,7 @@ export default function Dialogs({ type, item: i, extra }) {
       const payment = d.payments.find((p) => p.id === i.payment)
       body = (
         <div className="stack">
-          <h2 className="gold">Sunaar Khata · DEMO</h2>
+          <h2 className="gold">Sunaar Khata</h2>
           <div>
             <Row label={i.id}>{date(i.date, hi)}</Row>
             <Row label={i.owner}>{i.investment}</Row>
@@ -321,7 +339,7 @@ export default function Dialogs({ type, item: i, extra }) {
             </Row>
             <Row label={tr(i.method)}>{i.ref}</Row>
           </div>
-          <Demo />
+
           <Print />
         </div>
       )
@@ -334,6 +352,7 @@ export default function Dialogs({ type, item: i, extra }) {
           {amount}
           {day('start', t('Opening date', 'शुरुआत'))}
           {day('end', t('Closing date', 'अंत'), start || d.date)}
+          <Destination />
         </>
       )
       break
@@ -352,7 +371,7 @@ export default function Dialogs({ type, item: i, extra }) {
       break
     case 'payment':
       action = { type, id: i.id, state: extra }
-      body = <PaymentDetails payment={i} />
+      body = <Statement p={i} approve={extra === 'Confirmed'} />
       break
     case 'review':
       action = { type, id: i.id, state: extra }
@@ -363,7 +382,7 @@ export default function Dialogs({ type, item: i, extra }) {
             <Row label={i.owner}>{i.investment || i.round}</Row>
             {i.kind ? (
               <>
-                <Row label={t('Cash payout', 'नकद भुगतान') + ' · ' + tr(i.method)}>{money(i.cash, true)}</Row>
+                <Row label={t('Payout', 'भुगतान') + ' · ' + tr(i.method)}>{money(i.cash, true)}</Row>
                 {!!i.renewal && (
                   <Row label={t('Renewal', 'नवीनीकरण') + ' · ' + i.round}>{money(i.renewal, true)}</Row>
                 )}
@@ -379,40 +398,59 @@ export default function Dialogs({ type, item: i, extra }) {
             {i.ref && <Row label={t('Reference', 'संदर्भ')}>{i.ref}</Row>}
             {i.kind && <Row label={t('Instruction', 'निर्देश')}>{tr(i.kind)}</Row>}
           </div>
-          {extra === 'Completed' && i.kind !== 'Total' && ref}
+          {i.originalRef && (
+            <>
+              <Row label={t('Original payer', 'पैसे भेजने वाले')}>
+                {d.payments.find((p) => p.ref === i.originalRef && p.status === 'Confirmed')?.payer}
+              </Row>
+              <Row label={t('Original UTR', 'मूल भुगतान का UTR')}>{i.originalRef}</Row>
+            </>
+          )}
+          {extra === 'Processing' && i.cash > 0 && (
+            <Consent name="checked">
+              {t(
+                'I verified the original payer’s account and checked for prior or pending payouts. I will transfer funds separately after this step.',
+                'मैंने मूल भुगतान करने वाले का खाता और पहले के भुगतान जाँच लिए हैं। इस चरण के बाद अलग से पैसे भेजूँगा।',
+              )}
+            </Consent>
+          )}
+          {extra === 'Completed' && i.cash > 0 && <Payout w={i} />}
         </>
       )
       break
     case 'submit':
       action = { type, round: i.id }
-      body = (
+      blocked = !d.profile.verified
+      body = blocked ? (
+        <p className="notice">
+          {t(
+            'The admin needs to review your profile before you can invest. Please check your full name in your profile.',
+            'निवेश से पहले एडमिन आपकी प्रोफ़ाइल जाँचेंगे। प्रोफ़ाइल में अपना पूरा नाम जाँच लें।',
+          )}{' '}
+          <a className="gold" href="#profile">
+            {t('View profile', 'प्रोफ़ाइल देखें')}
+          </a>
+        </p>
+      ) : (
         <>
-          <Row label={t('Round', 'राउंड') + ' ' + i.id}>
-            ₹2,000 – {money(i.remaining, !!(i.remaining % 100))}
-          </Row>
-          <div className="paymentInputs">
-            {amount}
-            <Method
-              value={method}
-              onChange={(e) => setMethod(e.target.value)}
-              label={t('Payment method', 'भुगतान का तरीका')}
-            />
-          </div>
-          <PayerFields method={method} />
-          {ref}
-          <Row label={t('Simple interest for 12 months', '12 महीने पूरे होने पर साधारण ब्याज')}>
-            {t('12% per year', '12% सालाना')}
-          </Row>
-          <p>{t('The admin will review this request.', 'एडमिन आपकी रिक्वेस्ट जाँचेंगे।')}</p>
-          <label className="demoConsent">
-            <input type="checkbox" required />
-            <span>
-              {t(
-                'I understand this is a demo. Real investments can lose money.',
-                'मुझे पता है कि यह डेमो है। असली निवेश में नुकसान हो सकता है।',
-              )}
-            </span>
-          </label>
+          <Row label={i.id}>₹2,000 – {money(i.remaining, true)}</Row>
+          {amount}
+          <Method methods={i.methods} label={t('Payment method', 'भुगतान का तरीका')} />
+          <p>
+            {t(
+              'Reserve first. You will see the receiving account next. Interest starts after the admin verifies payment.',
+              'पहले रकम चुनें। अगली स्क्रीन पर खाते की जानकारी मिलेगी। एडमिन की पुष्टि के बाद ब्याज शुरू होगा।',
+            )}
+          </p>
+          <Consent name="consent">
+            {t(
+              'I accept the terms and risk of loss. Annual simple interest is 12% for 12 months, 0% before one month and 7% for other early investor withdrawals.',
+              'मुझे शर्तें और नुकसान का जोखिम स्वीकार हैं। 12 महीने पर 12% सालाना साधारण ब्याज, एक महीने से पहले 0% और इसके बाद जल्दी निकासी पर 7% सालाना।',
+            )}
+          </Consent>
+          <a href="#policies" className="textLink">
+            {t('Read terms and risks', 'शर्तें और जोखिम पढ़ें')}
+          </a>
         </>
       )
       break
@@ -493,9 +531,7 @@ export default function Dialogs({ type, item: i, extra }) {
           )}
           {kind !== 'Full' && (
             <div key={kind} className="stack">
-              <Row label={t('Cash payout', 'नकद भुगतान')}>
-                {money(kind === 'Principal' ? q.interest : 0, true)}
-              </Row>
+              <Row label={t('Payout', 'भुगतान')}>{money(kind === 'Principal' ? q.interest : 0, true)}</Row>
               <Row label={t('Renewal', 'नवीनीकरण')}>
                 {money(kind === 'Principal' ? i.amount : q.total, true)}
               </Row>
@@ -515,10 +551,10 @@ export default function Dialogs({ type, item: i, extra }) {
                   </select>
                 </label>
                 <label>
-                  <input key={kind} type="checkbox" required />
+                  <input key={kind} type="checkbox" name="consent" value="yes" required />
                   {t(
-                    'I consent to a new 12-month demo investment at 12% p.a.',
-                    'मैं 12% वार्षिक पर 12 महीने के नए डेमो निवेश के लिए सहमत हूँ।',
+                    'I consent to a new 12-month investment at 12% p.a.',
+                    'मैं 12% वार्षिक पर 12 महीने के नए निवेश के लिए सहमत हूँ।',
                   )}
                 </label>
               </>
@@ -528,8 +564,8 @@ export default function Dialogs({ type, item: i, extra }) {
           {kind !== 'Total' ? <Method /> : <input type="hidden" name="method" value="UPI" />}
           <p>
             {t(
-              'Interest stops today. Estimated processing time is 2–7 days. No partial withdrawal.',
-              'ब्याज आज तक है। प्रस्तावित प्रक्रिया 2–7 दिन। आंशिक निकासी नहीं।',
+              'Interest stops today. Payouts go to the verified original payer. Allow 2–7 days. No partial withdrawal.',
+              'ब्याज आज तक है। मूल भुगतान करने वाले के सत्यापित खाते में पैसे भेजे जाएँगे। अनुमानित समय 2–7 दिन। आंशिक निकासी नहीं।',
             )}
           </p>
         </>
@@ -541,22 +577,21 @@ export default function Dialogs({ type, item: i, extra }) {
     <Modal title={titles[type]} onClose={close}>
       {action ? (
         <form
-          className={type === 'submit' ? 'stack investForm' : 'stack'}
+          className={
+            'stack ' +
+            (type === 'submit'
+              ? 'investForm'
+              : type === 'reportTransfer'
+                ? 'transferForm'
+                : type === 'payment'
+                  ? 'statementForm'
+                  : '')
+          }
           onSubmit={(e) => {
             e.preventDefault()
             run({ ...action, ...Object.fromEntries(new FormData(e.currentTarget)) })
           }}
         >
-          {type === 'submit' || type === 'addPayer' ? (
-            <p className="notice">
-              {t(
-                'Demo only. Do not send money or enter real payment or bank details.',
-                'सिर्फ़ डेमो है। पैसे न भेजें। असली बैंक या पेमेंट की जानकारी न भरें।',
-              )}
-            </p>
-          ) : (
-            type !== 'payment' && <Demo />
-          )}
           {body}
           {error && (
             <div className="error" role="alert">
@@ -568,14 +603,14 @@ export default function Dialogs({ type, item: i, extra }) {
               {type === 'submit'
                 ? busy
                   ? t('Sending…', 'भेज रहे हैं…')
-                  : t('Send request', 'रिक्वेस्ट भेजें')
-                : type === 'addPayer'
-                  ? t('Save details', 'जानकारी सेव करें')
+                  : t('Reserve & see payment details', 'रकम तय करें और खाता देखें')
+                : type === 'reportTransfer'
+                  ? t('Submit payment details', 'भुगतान की जानकारी भेजें')
                   : type === 'payment'
                     ? extra === 'Confirmed'
                       ? t('Approve request', 'रिक्वेस्ट मंज़ूर करें')
                       : t('Reject request', 'रिक्वेस्ट अस्वीकार करें')
-                    : t('Confirm simulation', 'डेमो की पुष्टि करें')}
+                    : t('Confirm', 'पुष्टि करें')}
             </button>
             <button type="button" className="btn" onClick={close}>
               {t('Cancel', 'रद्द करें')}

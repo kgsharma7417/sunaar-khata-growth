@@ -39,7 +39,7 @@ function exportLedger(events) {
   const content = [headers, ...lines].map((line) => line.map(cell).join(',')).join('\r\n')
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob(['\ufeff', content], { type: 'text/csv;charset=utf-8' }))
-  a.download = 'transactions-demo.csv'
+  a.download = 'transactions.csv'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
