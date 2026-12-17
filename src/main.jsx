@@ -57,6 +57,14 @@ const management = [
 ]
 const community = import.meta.env.VITE_COMMUNITY_URL
 const errors = {
+  image: [
+    'Choose a clear JPG, PNG or WebP screenshot up to 10 MB.',
+    'साफ़ JPG, PNG या WebP स्क्रीनशॉट चुनें। फ़ाइल 10 MB तक हो।',
+  ],
+  duplicateImage: [
+    'This screenshot has already been submitted. Check your requests. Do not pay twice.',
+    'यह स्क्रीनशॉट पहले ही भेजा गया है। अपनी रिक्वेस्ट देखें। दोबारा पैसे न भेजें।',
+  ],
   destination: [
     'Check the payee name, UPI ID or bank account, repeated number and IFSC.',
     'खाते का नाम, UPI ID या बैंक खाता नंबर, दोबारा भरा नंबर और IFSC जाँचें।',

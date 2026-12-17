@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
+import { imageLimit, validatePayload } from './images.js'
 import { update } from './session.js'
 import { calculator, check, illustration } from './finance.js'
 import { ownerAccess } from './permissions.js'
@@ -72,7 +73,14 @@ async function firebase(app, auth, action, rights) {
   const ref = db.collection('growthAccounts').doc('manual-v1')
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref)
-    const { state, result } = update(snap.data(), action, auth, rights, true)
+    const { state, result, readImage, upload } = update(snap.data(), action, auth, rights, true)
+    const images = ref.collection('images')
+    if (readImage) {
+      const file = await tx.get(images.doc(String(readImage)))
+      check(file.exists, 'connection')
+      return file.data()
+    }
+    if (upload) tx.create(images.doc(String(upload.position)), { image: upload.image })
     if (state) tx.set(ref, state)
     return result
   })
@@ -89,17 +97,26 @@ function localStore(env, integration) {
       if (!integration) mkdirSync(dir, { recursive: true })
       db = new DatabaseSync(integration ? ':memory:' : resolve(dir, project + '-accounts.sqlite'))
       db.exec(
-        'PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS records (id INTEGER PRIMARY KEY, value TEXT NOT NULL)',
+        'PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS records (id INTEGER PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS images (id INTEGER PRIMARY KEY, image TEXT NOT NULL)',
       )
     }
     db.exec('BEGIN IMMEDIATE')
     try {
       const saved = db.prepare('SELECT value FROM records WHERE id=1').get()
-      const { state, result } = update(saved && JSON.parse(saved.value), action, auth, rights, true)
+      const { state, result, readImage, upload } = update(
+        saved && JSON.parse(saved.value),
+        action,
+        auth,
+        rights,
+        true,
+      )
+      if (upload) db.prepare('INSERT INTO images (id,image) VALUES (?,?)').run(upload.position, upload.image)
       if (state)
         db.prepare('INSERT OR REPLACE INTO records(id,value) VALUES (1,?)').run(JSON.stringify(state))
+      const response = readImage ? db.prepare('SELECT image FROM images WHERE id=?').get(readImage) : result
+      check(response, 'connection')
       db.exec('COMMIT')
-      return result
+      return response
     } catch (error) {
       db.exec('ROLLBACK')
       throw error
@@ -122,10 +139,11 @@ export function api(env, integration = false) {
       let raw = ''
       for await (const part of req) {
         raw += part
-        check(raw.length <= 8192)
+        check(raw.length <= 8192 + imageLimit, 'image')
       }
       const a = JSON.parse(raw)
       check(typeof a?.type === 'string')
+      validatePayload(a, Buffer.byteLength(raw))
       if (a.type === 'calculate') return res.end(JSON.stringify(calculator(a)))
       if (!integration && env.GROWTH_BACKEND === 'pages') {
         check(env.VITE_FIREBASE_PROJECT_ID === 'sunaar-khata-growth', 'configuration')
@@ -150,7 +168,7 @@ export function api(env, integration = false) {
       const result = shared ? await firebase(app, auth, a, rights) : local(auth, a, rights)
       res.end(JSON.stringify(result))
     } catch (err) {
-      const code = /^[a-z]+$/.test(err.message) ? err.message : 'invalid'
+      const code = /^[a-zA-Z]+$/.test(err.message) ? err.message : 'invalid'
       res.statusCode = code === 'denied' ? 403 : code === 'login' ? 401 : code === 'stale' ? 409 : 400
       res.end(JSON.stringify({ error: code }))
     }

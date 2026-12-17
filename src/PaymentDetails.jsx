@@ -1,3 +1,4 @@
+import { Screenshot } from './Screenshot'
 import { Row, money, useUI } from './ui'
 
 const sourceLabels = {
@@ -26,35 +27,6 @@ function referenceLabel(method, t) {
   return t('Transaction ID / UTR', 'ट्रांज़ैक्शन नंबर / UTR')
 }
 
-export function PayerFields({ method }) {
-  const { t, d } = useUI()
-  return (
-    <div className="payerFields">
-      <label>
-        {t('Who paid?', 'किस नाम से पैसे दिए?')}
-        <input
-          name="payer"
-          required
-          maxLength={60}
-          pattern=".*\S.*"
-          autoComplete="off"
-          defaultValue={d.profile.name}
-        />
-      </label>
-      <label>
-        {t(...sourceLabels[method])} <small>{t('(optional)', '(ज़रूरी नहीं)')}</small>
-        <input
-          key={method}
-          name="source"
-          maxLength={60}
-          autoComplete="off"
-          placeholder={method === 'UPI' ? 'PhonePe' : method === 'Cash' ? t('Name', 'नाम') : 'SBI'}
-        />
-      </label>
-    </div>
-  )
-}
-
 function timestamp(value, hi) {
   return (
     new Date(value).toLocaleString(hi ? 'hi-IN' : 'en-IN', {
@@ -69,7 +41,7 @@ function timestamp(value, hi) {
   )
 }
 
-export function PaymentDetails({ payment: p, summary = false, review = false }) {
+export function PaymentDetails({ payment: p, summary = false, review = false, onReady }) {
   const { d, t, hi, tr, admin } = useUI()
   const investor = p.investorName || (admin ? d.users.find((u) => u.id === p.owner)?.name : d.profile.name)
   const payer = p.payer || t('Not provided', 'नाम नहीं दिया गया')
@@ -83,6 +55,7 @@ export function PaymentDetails({ payment: p, summary = false, review = false }) 
         <small>
           {t('Investor', 'निवेशक')} · {investor} ({p.owner})
         </small>
+        {p.proofId && <small className="gold">{t('Screenshot attached', 'स्क्रीनशॉट मिला')}</small>}
         {p.ref && (
           <>
             <small>
@@ -114,8 +87,9 @@ export function PaymentDetails({ payment: p, summary = false, review = false }) 
       {p.ref && <Row label={referenceLabel(p.method, t)}>{p.ref}</Row>}
       {p.recipient && <Payee recipient={p.recipient} />}
       <Row label={t('Round', 'राउंड')}>{p.round}</Row>
-      <Row label={p.ref ? t('Request sent', 'रिक्वेस्ट भेजी') : t('Reserved on', 'रकम चुनी')}>{sent}</Row>
+      <Row label={p.submittedAt ? t('Request sent', 'रिक्वेस्ट भेजी') : t('Reserved on', 'रकम चुनी')}>{sent}</Row>
 
+      {p.proofId && <Screenshot payment={p} onReady={onReady} />}
       {p.reviewed && (
         <Row label={t('Admin decision', 'एडमिन का फ़ैसला')}>
           {p.reviewedAt ? timestamp(p.reviewedAt, hi) : date(p.reviewed, hi)}

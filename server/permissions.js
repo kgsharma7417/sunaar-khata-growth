@@ -1,7 +1,16 @@
 import { check } from './finance.js'
 import { adminActions } from './ledger.js'
 
-const investorActions = ['profile', 'submit', 'release', 'reportTransfer', 'addPayer', 'withdraw', 'reroute']
+const investorActions = [
+  'image',
+  'profile',
+  'submit',
+  'release',
+  'reportTransfer',
+  'addPayer',
+  'withdraw',
+  'reroute',
+]
 const adminSessionSeconds = 30 * 60
 
 // identity is supplied only by the server after Firebase ID-token verification.
@@ -26,7 +35,10 @@ export function authorize(action, identity, configuredEmail, ownerUid) {
     check(canAdmin, 'denied')
     check(
       action.type !== 'clock' &&
-        (action.type === 'load' || action.type === 'illustration' || adminActions.includes(action.type)),
+        (action.type === 'load' ||
+          action.type === 'image' ||
+          action.type === 'illustration' ||
+          adminActions.includes(action.type)),
       'denied',
     )
   } else {

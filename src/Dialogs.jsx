@@ -116,6 +116,9 @@ function Print() {
 }
 export default function Dialogs({ type, item: i, extra }) {
   const { d, t, tr, hi, close, open, run, error, busy, admin } = useUI()
+  const [destinationReady, ready] = useState(false)
+  const [image, setImage] = useState('')
+  const [proofReady, setProofReady] = useState(false)
   const [kind, choose] = useState('Full')
   const [start, setStart] = useState(d.date)
   const [query, search] = useState('')
@@ -290,7 +293,7 @@ export default function Dialogs({ type, item: i, extra }) {
       break
     case 'reportTransfer':
       action = { type, id: i.id }
-      body = <Transfer p={i} />
+      body = <Transfer p={i} image={image} onChange={setImage} />
       break
     case 'releaseHold':
     case 'release':
@@ -350,9 +353,11 @@ export default function Dialogs({ type, item: i, extra }) {
       body = (
         <>
           {amount}
-          {day('start', t('Opening date', 'शुरुआत'))}
-          {day('end', t('Closing date', 'अंत'), start || d.date)}
-          <Destination />
+          <div className="roundDates">
+            {day('start', t('Opening date', 'शुरुआत'))}
+            {day('end', t('Closing date', 'अंत'), start || d.date)}
+          </div>
+          <Destination onReady={ready} />
         </>
       )
       break
@@ -371,7 +376,7 @@ export default function Dialogs({ type, item: i, extra }) {
       break
     case 'payment':
       action = { type, id: i.id, state: extra }
-      body = <Statement p={i} approve={extra === 'Confirmed'} />
+      body = <Statement p={i} approve={extra === 'Confirmed'} onReady={setProofReady} />
       break
     case 'review':
       action = { type, id: i.id, state: extra }
@@ -573,6 +578,12 @@ export default function Dialogs({ type, item: i, extra }) {
       break
     }
   }
+  if (type === 'round') blocked = !destinationReady
+  if (type === 'reportTransfer') {
+    action.image = image
+    blocked = !image
+  }
+  if (type === 'payment' && i.proofId && extra === 'Confirmed' && !proofReady) blocked = true
   return (
     <Modal title={titles[type]} onClose={close}>
       {action ? (
@@ -589,6 +600,7 @@ export default function Dialogs({ type, item: i, extra }) {
           }
           onSubmit={(e) => {
             e.preventDefault()
+            if (blocked || busy) return
             run({ ...action, ...Object.fromEntries(new FormData(e.currentTarget)) })
           }}
         >
@@ -605,7 +617,9 @@ export default function Dialogs({ type, item: i, extra }) {
                   ? t('Sending…', 'भेज रहे हैं…')
                   : t('Reserve & see payment details', 'रकम तय करें और खाता देखें')
                 : type === 'reportTransfer'
-                  ? t('Submit payment details', 'भुगतान की जानकारी भेजें')
+                  ? busy
+                    ? t('Uploading…', 'भेज रहे हैं…')
+                    : t('Send screenshot', 'स्क्रीनशॉट भेजें')
                   : type === 'payment'
                     ? extra === 'Confirmed'
                       ? t('Approve request', 'रिक्वेस्ट मंज़ूर करें')

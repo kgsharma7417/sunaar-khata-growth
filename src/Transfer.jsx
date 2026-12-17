@@ -1,5 +1,7 @@
+import UpiSetup from './UpiSetup'
 import { Row, useUI, money } from './ui'
-import { Payee, PayerFields, PaymentDetails } from './PaymentDetails'
+import { ScreenshotInput } from './Screenshot'
+import { Payee, PaymentDetails } from './PaymentDetails'
 
 export function Consent({ name, children }) {
   return (
@@ -10,51 +12,64 @@ export function Consent({ name, children }) {
   )
 }
 
-export function Destination() {
+export function Destination({ onReady }) {
   const { t, d } = useUI()
   const last = d.rounds[0]?.recipient
   return (
-    <>
-      <h3>{t('Receive payments', 'पैसे किस खाते में आएँगे?')}</h3>
-      <p>
-        {t(
-          'Enter the business UPI ID, bank details or both. Check before opening the round. These details stay fixed for this round.',
-          'कारोबार की UPI ID, बैंक की जानकारी या दोनों भरें। राउंड शुरू होने के बाद ये जानकारी बदल नहीं सकेगी।',
-        )}
-      </p>
-      <label>
-        {t('Account holder', 'खाते में दर्ज नाम')}
-        <input required name="payee" maxLength={60} defaultValue={last?.name} />
-      </label>
-      <label>
-        UPI ID
-        <input name="upi" maxLength={165} defaultValue={last?.upi} autoCapitalize="none" autoComplete="off" />
-      </label>
-      <label>
-        {t('Bank account number', 'बैंक खाता नंबर')}
-        <input
-          name="account"
-          inputMode="numeric"
-          maxLength={22}
-          autoComplete="off"
-          defaultValue={last?.account}
-        />
-      </label>
-      <label>
-        {t('Repeat account number', 'खाता नंबर फिर से भरें')}
-        <input name="repeatAccount" inputMode="numeric" maxLength={22} autoComplete="off" />
-      </label>
-      <label>
-        IFSC
-        <input name="ifsc" maxLength={11} defaultValue={last?.ifsc} />
-      </label>
-      <Consent name="checked">
-        {t(
-          'I verified the receiving account and authorise accepting transfers for this round.',
-          'मैंने खाता जाँच लिया है और इस राउंड के लिए भुगतान लेने की अनुमति देता हूँ।',
-        )}
-      </Consent>
-    </>
+    <UpiSetup
+      onReady={onReady}
+      manual={
+        <>
+          {' '}
+          <p>
+            {t(
+              'Enter the business UPI ID, bank details or both. Check before opening the round. These details stay fixed for this round.',
+              'कारोबार की UPI ID, बैंक की जानकारी या दोनों भरें। राउंड शुरू होने के बाद ये जानकारी बदल नहीं सकेगी।',
+            )}
+          </p>
+          <label>
+            {t('Account holder', 'खाते में दर्ज नाम')}
+            <input required name="payee" maxLength={60} defaultValue={last?.name} />
+          </label>
+          <label>
+            UPI ID
+            <input
+              name="upi"
+              maxLength={165}
+              defaultValue={last?.upi}
+              autoCapitalize="none"
+              autoComplete="off"
+            />
+          </label>
+          <label>
+            {t('Bank account number', 'बैंक खाता नंबर')}
+            <input
+              name="account"
+              inputMode="numeric"
+              maxLength={22}
+              autoComplete="off"
+              defaultValue={last?.account}
+            />
+          </label>
+          <label>
+            {t('Repeat account number', 'खाता नंबर फिर से भरें')}
+            <input name="repeatAccount" inputMode="numeric" maxLength={22} autoComplete="off" />
+          </label>
+          <label>
+            IFSC
+            <input name="ifsc" maxLength={11} defaultValue={last?.ifsc} />
+          </label>
+        </>
+      }
+      consent={
+        <Consent name="checked">
+          {t(
+            'I verified the receiving account and authorise accepting transfers for this round.',
+            'मैंने खाता जाँच लिया है और इस राउंड के लिए भुगतान लेने की अनुमति देता हूँ।',
+          )}
+        </Consent>
+      }
+    />
   )
 }
 
@@ -69,7 +84,7 @@ function Reference({ name = 'ref' }) {
   )
 }
 
-export function Transfer({ p }) {
+export function Transfer({ p, image, onChange }) {
   const { t, tr } = useUI()
   return (
     <>
@@ -83,30 +98,38 @@ export function Transfer({ p }) {
         )}
       </p>
       <Payee recipient={p.recipient} />
-      <h3>{t('After a successful transfer', 'पैसे भेजने के बाद')}</h3>
-      <PayerFields method={p.method} />
-      <Reference />
-      <Consent name="sent">
+      <h3>{t('After payment', 'पैसे भेजने के बाद')}</h3>
+      <p>
         {t(
-          'This transfer succeeded. I will wait for the admin to check the bank statement.',
-          'भुगतान सफल है। अब एडमिन बैंक स्टेटमेंट से जाँच करेंगे।',
+          'Upload the successful payment screen showing the amount, name and UTR. Hide your balance and other personal details.',
+          'सफल भुगतान का स्क्रीनशॉट लगाएँ। रकम, नाम और UTR साफ़ दिखें। बैलेंस और बाकी निजी जानकारी छिपा लें।',
         )}
-      </Consent>
+      </p>
+      <ScreenshotInput image={image} onChange={onChange} />
       <small>
-        {t('Never share an OTP, UPI PIN or password here.', 'यहाँ OTP, UPI PIN या पासवर्ड कभी न डालें।')}
+        {t(
+          'The admin will check the bank statement before approval.',
+          'एडमिन बैंक स्टेटमेंट जाँचने के बाद ही मंज़ूरी देंगे।',
+        )}
       </small>
     </>
   )
 }
 
-export function Statement({ p, approve }) {
+export function Statement({ p, approve, onReady }) {
   const { t } = useUI()
   return (
     <>
-      <PaymentDetails payment={p} review />
+      <PaymentDetails payment={p} review onReady={onReady} />
       {approve ? (
         <>
           <h3>{t('Match the incoming credit', 'बैंक में आई रकम मिलाएँ')}</h3>
+          {p.proofId && (
+            <label>
+              {t('Payer name on statement', 'स्टेटमेंट में पैसे भेजने वाले का नाम')}
+              <input required name="payer" maxLength="60" autoComplete="off" />
+            </label>
+          )}
           <Reference name="statementRef" />
           <label>
             {t('Amount credited (₹)', 'खाते में आई रकम (₹)')}

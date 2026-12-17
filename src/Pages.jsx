@@ -190,7 +190,7 @@ function Payments() {
               <>
                 {!admin && (
                   <button className="btn primary" onClick={() => open('reportTransfer', p)}>
-                    {t('Continue payment', 'भुगतान की जानकारी भरें')}
+                    {t('Continue payment', 'भुगतान / स्क्रीनशॉट')}
                   </button>
                 )}
                 <button className="btn" onClick={() => open(admin ? 'releaseHold' : 'release', p)}>
@@ -656,8 +656,8 @@ export default function Pages({ page }) {
           <div className="hint">
             <Info size={18} />
             {t(
-              'Pay only to the account shown for your reservation. Once paid, submit the UTR below.',
-              'रकम तय करने पर जो खाता दिखे, उसी में पैसे भेजें। फिर नीचे अपनी रिक्वेस्ट में UTR भरें।',
+              'Pay only to the account shown for your reservation. Once paid, upload the screenshot below.',
+              'रकम तय करने पर जो खाता दिखे, उसी में पैसे भेजें। फिर नीचे अपनी रिक्वेस्ट में स्क्रीनशॉट भेजें।',
             )}
           </div>
           <Payments />

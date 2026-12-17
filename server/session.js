@@ -29,6 +29,13 @@ function processAction(s, a, identity, rights) {
     owner = accounts[key]
   }
   if (a.viewer !== undefined) check(a.viewer === owner, 'denied')
+  if (a.type === 'image') {
+    const payment = s.payments.find((p) => p.id === a.id)
+    check(s.live && a.viewer === owner && payment && (admin || payment.owner === owner), 'denied')
+    const position = payment.proofId
+    check(Number.isSafeInteger(position), 'denied')
+    return { position }
+  }
   if (a.type === 'load' && a.viewer === owner && a.since === s.revision) return { unchanged: true }
   if (a.type !== 'load') {
     check(a.viewer === owner, 'stale')
@@ -49,6 +56,9 @@ export function update(saved, action, auth, rights, live = false) {
     s.revision++
   }
   const result = processAction(s, action, auth, rights)
+  if (action.type === 'image') return { readImage: result.position }
+  const upload =
+    live && action.type === 'reportTransfer' ? { position: s.revision, image: action.image } : null
   const changed = !saved || prior !== s.revision
-  return { result, state: changed ? s : null }
+  return { result, state: changed ? s : null, upload }
 }

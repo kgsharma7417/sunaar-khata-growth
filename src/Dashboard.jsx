@@ -20,7 +20,7 @@ function StartInvestment({ rounds }) {
   if (held)
     return (
       <button className="btn primary" onClick={() => open('reportTransfer', held)}>
-        {t('Continue payment', 'भुगतान की जानकारी भरें')}
+        {t('Continue payment', 'भुगतान / स्क्रीनशॉट')}
       </button>
     )
   if (rounds.length === 1)
@@ -400,12 +400,12 @@ export default function Dashboard() {
           <span>
             {money(held.amount, true)} ·{' '}
             {t(
-              'Reserved. If you paid, submit your UTR. Do not pay twice.',
-              'रकम तय हो गई है। पैसे भेज दिए हैं तो UTR भरें। दोबारा भुगतान न करें।',
+              'Reserved. If you paid, upload your screenshot. Do not pay twice.',
+              'रकम तय हो गई है। पैसे भेज दिए हैं तो स्क्रीनशॉट भेजें। दोबारा भुगतान न करें।',
             )}
           </span>
           <button className="textLink" onClick={() => open('reportTransfer', held)}>
-            {t('Continue payment', 'भुगतान की जानकारी भरें')}
+            {t('Continue payment', 'भुगतान / स्क्रीनशॉट')}
           </button>
         </div>
       )}

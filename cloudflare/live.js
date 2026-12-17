@@ -73,13 +73,24 @@ export async function applyLive(db, action, identity, rights) {
   }
   for (let attempt = 0; attempt < 3; attempt++) {
     const { results } = await db
-      .prepare('SELECT kind, position, payload FROM growth_records ORDER BY kind, position')
+      .prepare(
+        "SELECT kind, position, payload FROM growth_records WHERE kind <> 'image' ORDER BY kind, position",
+      )
       .all()
     const saved = restore(results)
     const revision = saved?.revision ?? -1
-    const { state, result } = update(saved, action, identity, rights, true)
+    const { state, result, readImage, upload } = update(saved, action, identity, rights, true)
+    if (readImage) {
+      const row = await db
+        .prepare("SELECT payload FROM growth_records WHERE kind='image' AND position=?")
+        .bind(readImage)
+        .first()
+      check(row, 'connection')
+      return JSON.parse(row.payload)
+    }
     if (!state) return result
     const delta = changes(state, results)
+    if (upload) delta.push(['image', upload.position, JSON.stringify({ image: upload.image })])
     const written = await db.prepare(write).bind(JSON.stringify(delta), revision).run()
     if (written.meta.changes === delta.length) return result
     if (action.type !== 'load') break

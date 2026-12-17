@@ -1,3 +1,4 @@
+import { imageDigest } from './images.js'
 import { randomUUID } from 'node:crypto'
 import { check, quote, capacity, status, paise, iso, simple, YEAR, MIN, month, days } from './finance.js'
 
@@ -291,9 +292,14 @@ export function change(s, a, user, admin = false) {
       check(s.live && p?.status === 'Reserved' && (p.owner === user || (a.type === 'releaseHold' && admin)))
       subject = p.id
       if (a.type === 'reportTransfer') {
-        check(a.sent === 'yes', 'consent')
-        Object.assign(p, payerDetails(a), {
-          ref: reference(s, a.ref),
+        const digest = imageDigest(a.image)
+        check(
+          !s.payments.some((other) => other.proofDigest === digest && other.status !== 'Rejected'),
+          'duplicateImage',
+        )
+        Object.assign(p, {
+          proofId: s.revision + 1,
+          proofDigest: digest,
           status: 'Pending',
           submittedAt: new Date().toISOString(),
         })
@@ -324,10 +330,14 @@ export function change(s, a, user, admin = false) {
         if (a.state === 'Confirmed') {
           check(
             typeof a.statementRef === 'string' &&
-              a.statementRef.trim().toUpperCase() === p.ref &&
+              (p.proofId || a.statementRef.trim().toUpperCase() === p.ref) &&
               paise(a.credit) === p.amount,
             'statement',
           )
+          if (p.proofId) {
+            p.ref = reference(s, a.statementRef)
+            p.payer = payerDetails({ payer: a.payer }).payer
+          }
           p.statementChecked = true
         } else p.reason = text(a.reason)
         target.held -= p.amount
@@ -495,7 +505,7 @@ export function view(s, user, admin = false) {
     }
   })
   const active = items.filter((i) => !i.closed)
-  const payments = s.payments.filter(own)
+  const payments = s.payments.filter(own).map(({ proofDigest, ...p }) => p)
   const requests = s.requests.filter(own).map((w) => {
     const { cash, renewal } = split(w)
     const target = get(s.rounds, w.round)

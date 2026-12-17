@@ -174,7 +174,9 @@ function Queue() {
             </small>
             {!row.kind && (
               <small>
-                {t('Paid by', 'पैसे देने वाले')} · {row.payer || t('Not provided', 'नाम नहीं दिया गया')}
+                {row.proofId
+                  ? t('Screenshot attached', 'स्क्रीनशॉट मिला')
+                  : t('Paid by', 'पैसे देने वाले') + ' · ' + row.payer}
               </small>
             )}
           </div>

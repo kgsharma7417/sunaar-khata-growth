@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { emptyLedger, change } from '../server/ledger.js'
 import { applyLive } from './live.js'
 import { ownerAccess } from '../server/permissions.js'
 import { onRequest } from '../functions/api/demo.js'
@@ -43,12 +44,18 @@ function setup() {
   return { admin: client('owner'), a: client('first'), b: client('second') }
 }
 const submit = { round: 'SK-FR-001', amount: '7000', method: 'UPI', consent: 'yes' }
-const report = { id: 'SK-PAY-001', payer: 'First Person', sent: 'yes', ref: '012345678901' }
+// Blank 64x64 JPEG fixture.
+const report = {
+  id: 'SK-PAY-001',
+  image:
+    '/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCABAAEADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKpAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//9k=',
+}
 const confirm = {
   id: report.id,
   checked: 'yes',
   state: 'Confirmed',
-  statementRef: report.ref,
+  statementRef: '012345678901',
+  payer: 'First Person',
   credit: '7000',
 }
 async function opened() {
@@ -86,7 +93,8 @@ test('Production accounts are separate, payment instructions private and reserva
   await assert.rejects(b.act('reportTransfer', report))
   await assert.rejects(b.act('release', { id: report.id, unpaid: 'yes' }))
   await assert.rejects(b.act('submit', submit), /limit/)
-  await assert.rejects(a.act('reportTransfer', { ...report, ref: 'DEMO-1234' }), /reference/)
+  for (const image of [undefined, 'abc', 'AAAA'.repeat(180000), report.image.slice(0, -16)])
+    await assert.rejects(a.act('reportTransfer', { id: report.id, image }), /image/)
   await assert.rejects(a.act('release', { id: report.id }), /consent/)
   assert.equal((await a.act('release', { id: report.id, unpaid: 'yes' })).rounds[0].remaining, 1000000)
   assert.equal((await admin.load()).payments[0].status, 'Cancelled')
@@ -95,12 +103,22 @@ test('Production accounts are separate, payment instructions private and reserva
 test('Matching amount, UTR and statement required. Concurrent decisions credit once. Manual payout matches reserve.', async () => {
   const { admin, a, b } = await opened()
   await a.act('submit', submit)
-  await a.act('reportTransfer', report)
+  const submitted = await a.act('reportTransfer', { ...report, ref: '999999999999', payer: 'Ignore me' })
+  assert.ok(!submitted.payments[0].ref && !submitted.payments[0].payer)
+  assert.ok(!JSON.stringify(submitted).includes(report.image))
+  assert.ok(!JSON.stringify(await admin.load()).includes(report.image))
+  for (const account of [a, admin])
+    assert.equal((await account.act('image', { id: report.id })).image, report.image)
+  await assert.rejects(b.act('image', { id: report.id }), /denied/)
+  await assert.rejects(a.act('image', { id: 'SK-PAY-999' }), /denied/)
+  await assert.rejects(a.act('reportTransfer', report))
   await assert.rejects(a.act('release', { id: report.id, unpaid: 'yes' }))
   await assert.rejects(a.act('payment', confirm), /denied/)
-  for (const override of [{ checked: '' }, { credit: '7001' }, { statementRef: '123456789000' }])
+  for (const override of [{ checked: '' }, { credit: '7001' }])
     await assert.rejects(admin.act('payment', { ...confirm, ...override }), /statement/)
   assert.equal((await a.load()).summary.amount, 0)
+  await assert.rejects(admin.act('payment', { ...confirm, statementRef: 'TEST99999' }), /reference/)
+  await assert.rejects(admin.act('payment', { ...confirm, payer: '' }))
   const opts = { type: 'payment', viewer: 'owner', revision: (await admin.load()).revision, ...confirm }
   const both = await Promise.allSettled([admin.call(opts), admin.call(opts)])
   assert.equal(both.filter((x) => x.status === 'fulfilled').length, 1)
@@ -112,14 +130,36 @@ test('Matching amount, UTR and statement required. Concurrent decisions credit o
   const {
     requests: [w],
   } = await a.act('withdraw', { investment: result.items[0].id, method: 'UPI', kind: 'Full' })
-  assert.equal(w.originalRef, report.ref)
+  assert.equal(w.originalRef, confirm.statementRef)
   await admin.act('reserve', { amount: '7000' })
   for (const state of ['Under review', 'Approved', 'Processing'])
     await admin.act('review', { id: w.id, state, checked: 'yes' })
   const pay = { id: w.id, state: 'Completed', ref: '098765432100', checked: 'yes', debit: '7000' }
   await assert.rejects(admin.act('review', { ...pay, debit: '6000' }), /statement/)
-  await assert.rejects(admin.act('review', { ...pay, ref: report.ref }), /duplicate/)
+  await assert.rejects(admin.act('review', { ...pay, ref: confirm.statementRef }), /duplicate/)
   assert.equal((await admin.act('review', pay)).reserveBalance, 0)
   assert.equal((await a.load()).summary.amount, 0)
   assert.equal((await b.load()).events.length, 0)
+})
+
+test('Earlier pending transfers still require the existing UTR and keep their payer', () => {
+  const state = emptyLedger('2026-12-17')
+  state.live = true
+  state.users.push({ id: 'SK-101', name: 'First Person', verified: true })
+  state.rounds.push({ id: submit.round, target: 1000000, confirmed: 0, held: 700000 })
+  state.payments.push({
+    id: report.id,
+    amount: 700000,
+    owner: 'SK-101',
+    method: 'UPI',
+    round: submit.round,
+    ref: confirm.statementRef,
+    payer: 'Original Sender',
+    status: 'Pending',
+  })
+  const action = { type: 'payment', revision: 0, ...confirm }
+  assert.throws(() => change(state, { ...action, statementRef: '123456789000' }, 'owner', true), /statement/)
+  change(state, action, 'owner', true)
+  assert.equal(state.payments[0].payer, 'Original Sender')
+  assert.equal(state.items[0].ref, confirm.statementRef)
 })

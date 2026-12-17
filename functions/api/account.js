@@ -1,4 +1,5 @@
 import { authenticate } from '../../cloudflare/auth.js'
+import { imageLimit, validatePayload } from '../../server/images.js'
 import { applyLive } from '../../cloudflare/live.js'
 import { calculator, check, illustration } from '../../server/finance.js'
 import { ownerAccess } from '../../server/permissions.js'
@@ -16,6 +17,8 @@ const inputErrors = new Set([
   'mobile',
   'amount',
   'payer',
+  'image',
+  'duplicateImage',
   'reviewRequired',
   'reserved',
   'statement',
@@ -31,9 +34,10 @@ export async function onRequest({ request, env }) {
     check(!site || site === 'same-origin', 'denied')
     check(request.method === 'POST' && request.headers.get('content-type') === 'application/json', 'denied')
     const length = Number(request.headers.get('content-length'))
-    check(length > 0 && length <= 8192)
+    check(length > 0 && length <= 8192 + imageLimit, 'image')
     const action = await request.json().catch(() => null)
     check(typeof action?.type === 'string')
+    validatePayload(action, length)
     if (action.type === 'calculate') return reply(calculator(action))
     const identity = await authenticate(request, env)
     const rights = ownerAccess(action, identity, env)
