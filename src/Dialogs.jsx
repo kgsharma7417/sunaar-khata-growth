@@ -1,9 +1,10 @@
-import { useState } from 'react'
-import { ChevronRight, Printer } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { ChevronRight, Printer, Phone, MessageCircle } from 'lucide-react'
 import { Modal, Row, Tag, Empty, Method, Transactions, money, date, useUI } from './ui'
 import { InvestmentTable } from './Dashboard'
 import { PaymentDetails } from './PaymentDetails'
 import { Destination, Transfer, Consent, Statement, Payout } from './Transfer'
+import { paise, simple, YEAR, ageFromDob } from '../server/finance'
 
 function Investment({ i, certificate }) {
   const { t, d, admin, hi, tr, open } = useUI()
@@ -17,7 +18,7 @@ function Investment({ i, certificate }) {
           <p>
             {t(
               'Returns are estimates. This record does not guarantee repayment.',
-              'ब्याज अनुमानित है। इस रिकॉर्ड से भुगतान की गारंटी नहीं मिलती।',
+              'यह ब्याज सिर्फ़ अनुमान है। इस रिकॉर्ड से पैसों की पक्की गारंटी नहीं मिलती।',
             )}
           </p>
         </>
@@ -29,45 +30,45 @@ function Investment({ i, certificate }) {
         <Row label={t('Investment / round', 'निवेश / राउंड')}>
           {i.id} · {i.round}
         </Row>
-        <Row label={t('Status', 'स्थिति')}>
+        <Row label={t('Status', 'स्टेटस')}>
           <Tag value={i.status} />
         </Row>
-        <Row label={t('Principal', 'मूलधन')}>{money(i.amount, true)}</Row>
-        <Row label={t('Received', 'प्राप्ति')}>{date(i.date, hi)}</Row>
-        <Row label={t('Maturity', 'परिपक्वता')}>{date(i.maturity, hi)}</Row>
-        <Row label={t('Annual simple interest', 'वार्षिक साधारण ब्याज')}>{i.rate}%</Row>
-        <Row label={t('Early withdrawal', 'समय से पहले निकासी')}>
-          {t('0% before 1 month, then 7% p.a.', 'एक महीने से पहले 0%, फिर 7% वार्षिक')}
+        <Row label={t('Principal', 'जमा रकम')}>{money(i.amount, true)}</Row>
+        <Row label={t('Received', 'पैसे मिले')}>{date(i.date, hi)}</Row>
+        <Row label={t('Maturity', 'पूरा होने की तारीख')}>{date(i.maturity, hi)}</Row>
+        <Row label={t('Annual simple interest', 'सालाना साधारण ब्याज')}>{i.rate}%</Row>
+        <Row label={t('Early withdrawal', 'समय से पहले निकालना')}>
+          {t('0% before 1 month, then 7% p.a.', '1 महीने से पहले 0%, उसके बाद 7% सालाना')}
         </Row>
         {request ? (
           <>
             <Row label={tr(request.kind) + ' · ' + request.id}>{tr(request.status)}</Row>
-            <Row label={t('Payout', 'भुगतान')}>{money(request.cash, true)}</Row>
+            <Row label={t('Payout', 'वापस मिलने वाली रकम')}>{money(request.cash, true)}</Row>
             {!!request.renewal && (
-              <Row label={t('Renewal', 'नवीनीकरण')}>
+              <Row label={t('Renewal', 'दोबारा निवेश')}>
                 {money(request.renewal, true)} {request.renewed}
               </Row>
             )}
-            {i.closed && <Row label={t('Closed on', 'समापन')}>{date(i.closed, hi)}</Row>}
+            {i.closed && <Row label={t('Closed on', 'बंद होने की तारीख')}>{date(i.closed, hi)}</Row>}
           </>
         ) : (
-          <Row label={t('Expected at maturity', 'अनुमानित परिपक्वता')}>{money(i.expected, true)}</Row>
+          <Row label={t('Expected at maturity', '12 महीने पूरे होने पर अनुमान')}>{money(i.expected, true)}</Row>
         )}
         <Row
           label={
-            i.closed ? t('Interest paid', 'भुगतान किया गया ब्याज') : t('Estimated interest', 'अनुमानित ब्याज')
+            i.closed ? t('Interest paid', 'मिला हुआ ब्याज') : t('Estimated interest', 'अनुमानित ब्याज')
           }
         >
           {money(i.paid ?? i.interest, true)}
         </Row>
         {!!i.reinvested && (
-          <Row label={t('Interest renewed', 'ब्याज का नवीनीकरण')}>{money(i.reinvested, true)}</Row>
+          <Row label={t('Interest renewed', 'दोबारा लगा ब्याज')}>{money(i.reinvested, true)}</Row>
         )}
         <Row label={tr(i.method)}>{i.ref}</Row>
         <Row label={t('Nominee', 'नॉमिनी')}>{(certificate ? i.nominee : current.nominee)?.name || '—'}</Row>
         {certificate && (
           <>
-            <Row label={t('Verification ID', 'सत्यापन आईडी')}>{i.verification}</Row>
+            <Row label={t('Verification ID', 'जाँच आईडी')}>{i.verification}</Row>
             <Row label={t('Terms', 'शर्तें')}>SK-1</Row>
           </>
         )}
@@ -80,10 +81,10 @@ function Investment({ i, certificate }) {
             {!i.closed && !i.request && (
               <button className="btn primary" onClick={() => open(admin ? 'settle' : 'withdraw', i)}>
                 {admin
-                  ? t('Shop settlement', 'दुकान से निपटान')
+                  ? t('Shop settlement', 'दुकान से हिसाब पूरा')
                   : i.status === 'Matured'
-                    ? t('Withdraw or renew', 'निकासी या नवीनीकरण')
-                    : t('Full withdrawal', 'पूरी निकासी')}
+                    ? t('Withdraw or renew', 'पैसे निकालें या दोबारा लगाएँ')
+                    : t('Full withdrawal', 'पूरे पैसे निकालें')}
               </button>
             )}
             <button className="btn" onClick={() => open('certificate', i)}>
@@ -116,53 +117,120 @@ function Print() {
 }
 export default function Dialogs({ type, item: i, extra }) {
   const { d, t, tr, hi, close, open, run, error, busy, admin } = useUI()
+  const defaultSender =
+    type === 'reportTransfer'
+      ? i?.method === 'UPI'
+        ? d.profile.upi || ''
+        : i?.method === 'Bank transfer'
+          ? d.profile.bank?.account?.slice(-4) || ''
+          : ''
+      : ''
   const [destinationReady, ready] = useState(false)
-  const [sender, setSender] = useState('')
+  const [sender, setSender] = useState(defaultSender)
+  useEffect(() => {
+    setSender(defaultSender)
+  }, [type, i?.id, defaultSender])
   const [image, setImage] = useState('')
   const [proofReady, setProofReady] = useState(false)
   const [kind, choose] = useState('Full')
   const [start, setStart] = useState(d.date)
   const [query, search] = useState('')
+  const [investAmt, setInvestAmt] = useState('')
+  let investPreview = null
+  if (type === 'submit') {
+    try {
+      const amt = paise(investAmt.trim())
+      if (amt >= 200000 && (!i?.remaining || amt <= i.remaining)) {
+        const interest = simple(amt, YEAR)
+        investPreview = { interest, total: amt + interest }
+      }
+    } catch {
+      /* invalid or empty */
+    }
+  }
   const titles = {
-    reroute: t('Change renewal round', 'नवीनीकरण राउंड बदलें'),
+    reroute: t('Change renewal round', 'दोबारा निवेश का राउंड बदलें'),
     choose: t('Select an investment', 'निवेश चुनें'),
     item: i?.id,
     certificate: i?.id,
     alerts: t('Notifications', 'सूचनाएँ'),
     submit: t('Reserve an amount', 'रकम चुनें'),
-    reportTransfer: t('Payment details', 'भुगतान की जानकारी'),
-    release: t('Cancel reservation', 'आरक्षण रद्द करें'),
-    releaseHold: t('Release reservation', 'आरक्षण हटाएँ'),
+    reportTransfer: t('Payment details', 'पेमेंट की जानकारी'),
+    release: t('Cancel reservation', 'बुकिंग रद्द करें'),
+    releaseHold: t('Release reservation', 'बुकिंग हटाएँ'),
     verify: t('Review profile', 'प्रोफ़ाइल जाँचें'),
-    paymentDetails: t('Payment details', 'भुगतान की जानकारी'),
-    withdraw: t('Withdrawal request', 'निकासी अनुरोध'),
-    settle: t('Shop settlement', 'दुकान द्वारा निपटान'),
-    roundState: t('Change round status', 'राउंड की स्थिति बदलें'),
-    round: t('Create funding round', 'फ़ंडिंग राउंड बनाएँ'),
-    review: t('Review request', 'अनुरोध जाँचें'),
-    payment: t('Payment review', 'भुगतान जाँच'),
-    receipt: t('Transaction receipt', 'लेनदेन रसीद'),
-    reserve: t('Record available reserve', 'उपलब्ध रिज़र्व दर्ज करें'),
+    paymentDetails: t('Payment details', 'पेमेंट की जानकारी'),
+    withdraw: t('Withdrawal request', 'पैसे निकालने की रिक्वेस्ट'),
+    settle: t('Shop settlement', 'दुकान से हिसाब'),
+    roundState: t('Change round status', 'राउंड का स्टेटस बदलें'),
+    round: t('Create funding round', 'नया फ़ंडिंग राउंड बनाएँ'),
+    review: t('Review request', 'रिक्वेस्ट जाँचें'),
+    payment: t('Payment review', 'पेमेंट की जाँच'),
+    receipt: t('Transaction receipt', 'लेनदेन की रसीद'),
+    reserve: t('Record available reserve', 'उपलब्ध कैश रिज़र्व लिखें'),
     history: i?.name,
   }
   let body,
     action = null,
     blocked = false
-  const amount = (
-    <label>
-      {type === 'submit' ? t('Investment (₹)', 'कितने रुपये?') : t('Amount (₹)', 'राशि (₹)')}
-      <input
-        required
-        type="number"
-        name="amount"
-        step=".01"
-        min={type === 'reserve' ? 0 : 2000}
-        max={i?.remaining / 100 || undefined}
-        inputMode="decimal"
-        placeholder={type === 'submit' ? t('For example, 2000', 'जैसे 2000') : '2000'}
-      />
-    </label>
-  )
+  const amount =
+    type === 'submit' ? (
+      <div className="stack investAmountBox">
+        <label>
+          {t('Investment (₹)', 'कितने रुपये?')}
+          <input
+            required
+            type="number"
+            name="amount"
+            step=".01"
+            min={2000}
+            max={i?.remaining / 100 || undefined}
+            inputMode="decimal"
+            value={investAmt}
+            onChange={(e) => setInvestAmt(e.target.value)}
+            placeholder={t('For example, 2000', 'जैसे 2000')}
+          />
+        </label>
+        <div className="quick investQuick">
+          {[2000, 10000, 25000, 50000]
+            .filter((n) => !i?.remaining || n * 100 <= i.remaining)
+            .map((n) => (
+              <button
+                type="button"
+                key={n}
+                aria-pressed={Number(investAmt) === n}
+                onClick={() => setInvestAmt(String(n))}
+              >
+                {money(n * 100)}
+              </button>
+            ))}
+        </div>
+        {investPreview && (
+          <div className="investPreview">
+            <Row label={t('Est. 12-month interest (12%)', 'अनुमानित 12 माह ब्याज (12%)')}>
+              <span className="green">{money(investPreview.interest, true)}</span>
+            </Row>
+            <Row label={t('Expected at maturity', 'अवधि पूरी होने पर अनुमानित')}>
+              {money(investPreview.total, true)}
+            </Row>
+          </div>
+        )}
+      </div>
+    ) : (
+      <label>
+        {t('Amount (₹)', 'राशि (₹)')}
+        <input
+          required
+          type="number"
+          name="amount"
+          step=".01"
+          min={type === 'reserve' ? 0 : 2000}
+          max={i?.remaining / 100 || undefined}
+          inputMode="decimal"
+          placeholder="2000"
+        />
+      </label>
+    )
   const day = (name, label, min = d.date) => (
     <label>
       {label}
@@ -179,29 +247,79 @@ export default function Dialogs({ type, item: i, extra }) {
     </label>
   )
   switch (type) {
-    case 'verify':
+    case 'verify': {
       action = { type, user: i.id }
+      const age = i.dob ? ageFromDob(i.dob, d.date) : null
       body = (
         <>
-          <Row label={i.id}>{i.name}</Row>
-          <Row label={t('Email', 'ईमेल')}>{i.email}</Row>
+          <div className="compact">
+            <Row label={i.id}>{i.name}</Row>
+            <Row label={t('Email', 'ईमेल')}>{i.email}</Row>
+            {i.phone && <Row label={t('Mobile', 'मोबाइल')}>{i.phone}</Row>}
+            {(i.city || i.state) && (
+              <Row label={t('Location', 'स्थान')}>{[i.city, i.state].filter(Boolean).join(', ')}</Row>
+            )}
+            {i.dob && (
+              <Row label={t('DOB / Age', 'जन्म तारीख / उम्र')}>
+                {date(i.dob, hi)} {age !== null ? `(${age} ${t('yrs', 'साल')})` : ''}
+              </Row>
+            )}
+            {i.upi && <Row label="UPI ID">{i.upi}</Row>}
+            {i.bank && (
+              <Row label={t('Bank account', 'बैंक खाता')}>
+                {[i.bank.bankName, i.bank.account, i.bank.ifsc].filter(Boolean).join(' · ')}
+              </Row>
+            )}
+            {i.nominee && (
+              <Row label={t('Nominee', 'नॉमिनी')}>
+                {[i.nominee.name, i.nominee.relationship, i.nominee.mobile].filter(Boolean).join(' · ')}
+              </Row>
+            )}
+          </div>
           <Consent name="checked">
             {t(
               'I independently verified the investor and their eligibility. This enables investment requests.',
-              'मैंने निवेशक की पहचान और पात्रता अलग से जाँच ली है। अब वे निवेश की रिक्वेस्ट भेज सकेंगे।',
+              'मैंने निवेशक की पहचान और पात्रता अलग से जाँच ली है। अब यह निवेश कर सकेंगे।',
             )}
           </Consent>
         </>
       )
       break
-    case 'history':
+    }
+    case 'history': {
+      const age = i.dob ? ageFromDob(i.dob, d.date) : null
       body = (
-        <>
+        <div className="stack">
+          <div className="compact">
+            <Row label={i.id}>{i.name}</Row>
+            <Row label={t('Email', 'ईमेल')}>{i.email}</Row>
+            {i.phone && <Row label={t('Mobile', 'मोबाइल')}>{i.phone}</Row>}
+            {(i.city || i.state) && (
+              <Row label={t('Location', 'स्थान')}>{[i.city, i.state].filter(Boolean).join(', ')}</Row>
+            )}
+            {i.dob && (
+              <Row label={t('DOB / Age', 'जन्म तिथि / उम्र')}>
+                {date(i.dob, hi)} {age !== null ? `(${age} ${t('yrs', 'वर्ष')})` : ''}
+              </Row>
+            )}
+            {i.upi && <Row label="UPI ID">{i.upi}</Row>}
+            {i.bank && (
+              <Row label={t('Bank account', 'बैंक खाता')}>
+                {[i.bank.bankName, i.bank.account, i.bank.ifsc].filter(Boolean).join(' · ')}
+              </Row>
+            )}
+            {i.nominee && (
+              <Row label={t('Nominee', 'नॉमिनी')}>
+                {[i.nominee.name, i.nominee.relationship, i.nominee.mobile].filter(Boolean).join(' · ')}
+              </Row>
+            )}
+          </div>
           <InvestmentTable items={d.items.filter((x) => x.owner === i.id)} />
           <Transactions events={d.events.filter((x) => x.owner === i.id)} />
-        </>
+        </div>
       )
       break
+    }
     case 'alerts':
       body = (
         <div className="stack">
@@ -333,7 +451,7 @@ export default function Dialogs({ type, item: i, extra }) {
                 <Row label={tr(w.kind)}>
                   {w.id} · {tr(w.status)}
                 </Row>
-                <Row label={t('Principal', 'मूलधन')}>{money(w.total - w.interest, true)}</Row>
+                <Row label={t('Principal', 'जमा रकम')}>{money(w.total - w.interest, true)}</Row>
                 <Row label={t('Interest', 'ब्याज') + ' · ' + w.rate + '%'}>{money(w.interest, true)}</Row>
                 {w.renewed && <Row label={t('Renewed investment', 'नया निवेश')}>{w.renewed}</Row>}
               </>
@@ -375,10 +493,37 @@ export default function Dialogs({ type, item: i, extra }) {
         </>
       )
       break
-    case 'payment':
+    case 'payment': {
       action = { type, id: i.id, state: extra }
-      body = <Statement p={i} approve={extra === 'Confirmed'} onReady={setProofReady} />
+      const payerUser = d.users?.find((u) => u.id === i.owner)
+      const payMsg =
+        extra === 'Confirmed'
+          ? `Namaste ${payerUser?.name || i.owner}, aapka ${money(i.amount, true)} ka Sunaar Khata nivesh (${i.id}) verify ho gaya hai.`
+          : `Namaste ${payerUser?.name || i.owner}, aapke ${money(i.amount, true)} payment (${i.id}) par Sunaar Khata Admin se sampark karein.`
+      body = (
+        <>
+          <Statement p={i} approve={extra === 'Confirmed'} onReady={setProofReady} />
+          {/^[6-9]\d{9}$/.test(payerUser?.phone || '') && (
+            <div className="actions">
+              <a className="btn" href={'tel:+91' + payerUser.phone}>
+                <Phone size={15} />
+                {t('Call investor', 'कॉल करें')}
+              </a>
+              <a
+                className="btn"
+                href={'https://wa.me/91' + payerUser.phone + '?text=' + encodeURIComponent(payMsg)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <MessageCircle size={15} />
+                {t('Notify on WhatsApp', 'WhatsApp संदेश')}
+              </a>
+            </div>
+          )}
+        </>
+      )
       break
+    }
     case 'review':
       action = { type, id: i.id, state: extra }
       body = (
@@ -390,7 +535,7 @@ export default function Dialogs({ type, item: i, extra }) {
               <>
                 <Row label={t('Payout', 'भुगतान') + ' · ' + tr(i.method)}>{money(i.cash, true)}</Row>
                 {!!i.renewal && (
-                  <Row label={t('Renewal', 'नवीनीकरण') + ' · ' + i.round}>{money(i.renewal, true)}</Row>
+                  <Row label={t('Renewal', 'दोबारा निवेश') + ' · ' + i.round}>{money(i.renewal, true)}</Row>
                 )}
                 {extra === 'Completed' && i.cash > 0 && (
                   <Row label={t('Reserve after payout', 'भुगतान के बाद रिज़र्व')}>
@@ -412,6 +557,45 @@ export default function Dialogs({ type, item: i, extra }) {
               <Row label={t('Original UTR', 'मूल भुगतान का UTR')}>{i.originalRef}</Row>
             </>
           )}
+          {(() => {
+            const holder = d.users?.find((u) => u.id === i.owner)
+            const payoutAmt = money(i.cash ?? i.amount, true)
+            const waText =
+              extra === 'Completed'
+                ? `Namaste ${holder?.name || i.owner}, aapke ${payoutAmt} ka Sunaar Khata payout (${i.id}) process ho gaya hai.`
+                : `Namaste ${holder?.name || i.owner}, aapki withdrawal request ${i.id} (${payoutAmt}) ab ${extra} stage par hai.`
+            return (
+              <>
+                {holder && (holder.upi || holder.bank) && (
+                  <div className="compact">
+                    {holder.upi && <Row label={t('Saved profile UPI', 'प्रोफ़ाइल UPI')}>{holder.upi}</Row>}
+                    {holder.bank && (
+                      <Row label={t('Saved profile bank', 'प्रोफ़ाइल बैंक')}>
+                        {[holder.bank.bankName, holder.bank.account, holder.bank.ifsc].filter(Boolean).join(' · ')}
+                      </Row>
+                    )}
+                  </div>
+                )}
+                {/^[6-9]\d{9}$/.test(holder?.phone || '') && (
+                  <div className="actions">
+                    <a className="btn" href={'tel:+91' + holder.phone}>
+                      <Phone size={15} />
+                      {t('Call investor', 'कॉल करें')}
+                    </a>
+                    <a
+                      className="btn"
+                      href={'https://wa.me/91' + holder.phone + '?text=' + encodeURIComponent(waText)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <MessageCircle size={15} />
+                      {t('Notify on WhatsApp', 'WhatsApp संदेश')}
+                    </a>
+                  </div>
+                )}
+              </>
+            )
+          })()}
           {extra === 'Processing' && i.cash > 0 && (
             <Consent name="checked">
               {t(
@@ -451,7 +635,7 @@ export default function Dialogs({ type, item: i, extra }) {
           <Consent name="consent">
             {t(
               'I accept the terms and risk of loss. Annual simple interest is 12% for 12 months, 0% before one month and 7% for other early investor withdrawals.',
-              'मुझे शर्तें और नुकसान का जोखिम स्वीकार हैं। 12 महीने पर 12% सालाना साधारण ब्याज, एक महीने से पहले 0% और इसके बाद जल्दी निकासी पर 7% सालाना।',
+              'मुझे शर्तें और नुकसान का जोखिम मंज़ूर है। 12 महीने पर 12% सालाना साधारण ब्याज, 1 महीने से पहले निकालने पर 0% और उसके बाद जल्दी निकालने पर 7% सालाना ब्याज मिलेगा।',
             )}
           </Consent>
           <a href="#policies" className="textLink">
@@ -503,13 +687,13 @@ export default function Dialogs({ type, item: i, extra }) {
         <>
           <div className="compact">
             <Row label={i.id}>{date(d.date, hi)}</Row>
-            <Row label={t('Principal', 'मूलधन')}>{money(i.amount, true)}</Row>
-            <Row label={t('Days held', 'दिन')}>{q.days}</Row>
+            <Row label={t('Principal', 'जमा रकम')}>{money(i.amount, true)}</Row>
+            <Row label={t('Days held', 'कुल दिन')}>{q.days}</Row>
             {q.rate === null ? (
               <p>
                 {t(
                   'Shop settlement before one month is undecided.',
-                  'एक महीने से पहले दुकान के निपटान का नियम तय नहीं है।',
+                  '1 महीने से पहले दुकान से हिसाब बंद करने का नियम अभी तय नहीं हुआ है।',
                 )}
               </p>
             ) : (
@@ -517,7 +701,7 @@ export default function Dialogs({ type, item: i, extra }) {
                 <Row label={t('Estimated interest', 'अनुमानित ब्याज') + ' · ' + q.rate + '%'}>
                   {money(q.interest, true)}
                 </Row>
-                <Row label={t('Estimated total', 'अनुमानित कुल')}>
+                <Row label={t('Estimated total', 'अनुमानित कुल रकम')}>
                   <span className="gold">{money(q.total, true)}</span>
                 </Row>
               </>
@@ -525,20 +709,20 @@ export default function Dialogs({ type, item: i, extra }) {
           </div>
           {i.status === 'Matured' && !shop && (
             <label>
-              {t('Maturity instruction', 'परिपक्वता निर्देश')}
+              {t('Maturity instruction', '12 महीने पूरे होने का विकल्प')}
               <select value={kind} onChange={(e) => choose(e.target.value)}>
-                <option value="Full">{t('Withdraw in full', 'पूरी निकासी')}</option>
+                <option value="Full">{t('Withdraw in full', 'पूरे पैसे निकालें')}</option>
                 <option value="Principal">
-                  {t('Renew principal, receive interest', 'मूलधन का नवीनीकरण, ब्याज की निकासी')}
+                  {t('Renew principal, receive interest', 'जमा राशि दोबारा लगाएँ, ब्याज निकाल लें')}
                 </option>
-                <option value="Total">{t('Renew principal and interest', 'ब्याज सहित नवीनीकरण')}</option>
+                <option value="Total">{t('Renew principal and interest', 'ब्याज सहित पूरा पैसा दोबारा लगाएँ')}</option>
               </select>
             </label>
           )}
           {kind !== 'Full' && (
             <div key={kind} className="stack">
-              <Row label={t('Payout', 'भुगतान')}>{money(kind === 'Principal' ? q.interest : 0, true)}</Row>
-              <Row label={t('Renewal', 'नवीनीकरण')}>
+              <Row label={t('Payout', 'खाते में मिलेंगे')}>{money(kind === 'Principal' ? q.interest : 0, true)}</Row>
+              <Row label={t('Renewal', 'दोबारा निवेश')}>
                 {money(kind === 'Principal' ? i.amount : q.total, true)}
               </Row>
             </div>
@@ -547,7 +731,7 @@ export default function Dialogs({ type, item: i, extra }) {
             (options.length ? (
               <>
                 <label>
-                  {t('Renewal round', 'नवीनीकरण राउंड')}
+                  {t('Renewal round', 'नया राउंड चुनें')}
                   <select name="round">
                     {options.map((r) => (
                       <option value={r.id} key={r.id}>
@@ -560,18 +744,31 @@ export default function Dialogs({ type, item: i, extra }) {
                   <input key={kind} type="checkbox" name="consent" value="yes" required />
                   {t(
                     'I consent to a new 12-month investment at 12% p.a.',
-                    'मैं 12% वार्षिक पर 12 महीने के नए निवेश के लिए सहमत हूँ।',
+                    'मैं 12% सालाना ब्याज पर अगले 12 महीने के नए निवेश के लिए सहमत हूँ।',
                   )}
                 </label>
               </>
             ) : (
-              <p>{t('No eligible open round.', 'पर्याप्त सीमा वाला राउंड उपलब्ध नहीं है।')}</p>
+              <p>{t('No eligible open round.', 'इतनी जगह वाला कोई खुला राउंड नहीं है।')}</p>
             ))}
           {kind !== 'Total' ? <Method /> : <input type="hidden" name="method" value="UPI" />}
+          {!shop && q.rate !== null && q.rate < 12 && (
+            <p className="notice">
+              {q.rate === 0
+                ? t(
+                    'Early withdrawal before 1 month earns 0% interest.',
+                    '1 महीने से पहले पैसे निकालने पर 0% ब्याज मिलता है।',
+                  )
+                : t(
+                    'Early withdrawal before 12 months uses the 7% p.a. rate instead of 12%.',
+                    '12 महीने से पहले पैसे निकालने पर 12% की जगह 7% सालाना ब्याज मिलेगा।',
+                  )}
+            </p>
+          )}
           <p>
             {t(
               'Interest stops today. Payouts go to the verified original payer. Allow 2–7 days. No partial withdrawal.',
-              'ब्याज आज तक है। मूल भुगतान करने वाले के सत्यापित खाते में पैसे भेजे जाएँगे। अनुमानित समय 2–7 दिन। आंशिक निकासी नहीं।',
+              'आज से ब्याज जुड़ना बंद हो जाएगा। पैसे जाँच के बाद आपके ही खाते में जाएँगे (लगभग 2–7 दिन में)। थोड़े-थोड़े पैसे नहीं निकल सकते, पूरा निवेश बंद होगा।',
             )}
           </p>
         </>
@@ -599,7 +796,9 @@ export default function Dialogs({ type, item: i, extra }) {
                 ? 'transferForm'
                 : type === 'payment'
                   ? 'statementForm'
-                  : '')
+                  : type === 'round'
+                    ? 'roundForm'
+                    : '')
           }
           onSubmit={(e) => {
             e.preventDefault()

@@ -202,3 +202,67 @@ for (const method of ['UPI', 'Bank transfer']) {
     }
   })
 }
+
+test('Superadmin business receiving account auto-fetches into rounds and stays private to admin until reservation', async () => {
+  const { admin, a } = setup()
+  const userState = await a.load()
+  assert.equal(userState.businessAccount, undefined)
+  const setupPayload = {
+    payee: 'Sunaar Khata Jewellers',
+    upi: 'Shop@UPI',
+    bankName: 'HDFC Bank',
+    account: '112233445566',
+    repeatAccount: '112233445566',
+    ifsc: 'hdfc0001234',
+    supportPhone: '9876543210',
+    supportEmail: 'Support@SunaarKhata.com',
+    checked: 'yes',
+  }
+  await assert.rejects(a.act('business', setupPayload), /denied/)
+  const saved = await admin.act('business', setupPayload)
+  assert.deepEqual(saved.businessAccount, {
+    name: 'Sunaar Khata Jewellers',
+    upi: 'shop@upi',
+    bankName: 'HDFC Bank',
+    account: '112233445566',
+    ifsc: 'HDFC0001234',
+    supportPhone: '9876543210',
+    supportEmail: 'support@sunaarkhata.com',
+  })
+  const loadedUser = await a.load()
+  assert.ok(!JSON.stringify(loadedUser).includes('112233445566'))
+  assert.deepEqual(loadedUser.support, {
+    name: 'Sunaar Khata Jewellers',
+    phone: '9876543210',
+    email: 'support@sunaarkhata.com',
+    hours: '',
+    address: '',
+  })
+  const roundCreated = await admin.act('round', {
+    start: userState.date,
+    end: userState.date,
+    amount: '25000',
+    useSaved: 'yes',
+    checked: 'yes',
+  })
+  assert.deepEqual(roundCreated.rounds[0].recipient, {
+    name: 'Sunaar Khata Jewellers',
+    upi: 'shop@upi',
+    bankName: 'HDFC Bank',
+    account: '112233445566',
+    ifsc: 'HDFC0001234',
+  })
+  await admin.act('verify', { user: userState.profile.id, checked: 'yes' })
+  const reserved = await a.act('submit', {
+    round: 'SK-FR-001',
+    amount: '5000',
+    method: 'Bank transfer',
+    consent: 'yes',
+  })
+  assert.deepEqual(reserved.payments[0].recipient, {
+    name: 'Sunaar Khata Jewellers',
+    bankName: 'HDFC Bank',
+    account: '112233445566',
+    ifsc: 'HDFC0001234',
+  })
+})

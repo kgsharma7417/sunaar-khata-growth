@@ -28,7 +28,12 @@ function changes(state, rows) {
     const payload = JSON.stringify(value)
     if (before.get(kind + position) !== payload) delta.push([kind, position, payload])
   }
-  add('meta', 0, { live: true, date: state.date, revision: state.revision })
+  add('meta', 0, {
+    live: true,
+    date: state.date,
+    revision: state.revision,
+    ...(state.businessAccount ? { businessAccount: state.businessAccount } : {}),
+  })
   Object.entries(state.accounts || {}).forEach(([key, id], index) => add('account', index, { key, id }))
   for (const field of fields) {
     const list = state[field]

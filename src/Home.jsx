@@ -7,8 +7,11 @@ import {
   CalendarDays,
   Wallet,
   Calculator as Calc,
+  Eye,
+  EyeOff,
+  MessageCircle,
 } from 'lucide-react'
-import { app, artwork, emailAccess, googleAccess } from './services'
+import { app, artwork, emailAccess, googleAccess, resetPassword } from './services'
 import { useUI } from './ui'
 import Brand from './Brand'
 import { Calculator, Support } from './Pages'
@@ -17,7 +20,28 @@ import './home.css'
 function Access({ onEnter, showAdmin, signup }) {
   const { t } = useUI()
   const [error, warn] = useState('')
+  const [sent, setSent] = useState('')
   const [busy, lock] = useState(false)
+  const [showPw, setShowPw] = useState(false)
+  const [email, setEmail] = useState('')
+  async function forgot() {
+    warn('')
+    setSent('')
+    const target = email.trim()
+    if (!target || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
+      warn(t('Enter your registered email address first.', 'पहले अपना पंजीकृत ईमेल पता भरें।'))
+      return
+    }
+    lock(true)
+    try {
+      await resetPassword(target)
+      setSent(t('Password reset link sent to your email.', 'पासवर्ड रीसेट लिंक आपके ईमेल पर भेजा गया है।'))
+    } catch {
+      warn(t('Could not send reset email. Check your email and connection.', 'रीसेट ईमेल नहीं भेजा जा सका। ईमेल और कनेक्शन जाँचें।'))
+    } finally {
+      lock(false)
+    }
+  }
   async function google() {
     warn('')
     lock(true)
@@ -52,6 +76,7 @@ function Access({ onEnter, showAdmin, signup }) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     warn('')
+    setSent('')
     lock(true)
     try {
       await emailAccess(signup, form.get('email').trim(), form.get('password'), form.get('name')?.trim())
@@ -107,14 +132,22 @@ function Access({ onEnter, showAdmin, signup }) {
         {showAdmin
           ? t(
               'Only the verified owner can enter. Use Google for first sign-in.',
-              'केवल सत्यापित मालिक के लिए। पहली बार Google से लॉगिन करें।',
+              'यह पेज सिर्फ़ दुकान के मालिक के लिए है। पहली बार Google से लॉगिन करें।',
             )
-          : t('Sign in with Firebase to see your records.', 'अपने रिकॉर्ड देखने के लिए Firebase से लॉगिन करें।')}
+          : t('Sign in with Firebase to see your records.', 'अपना हिसाब देखने के लिए लॉगिन करें।')}
       </p>
       {signup && (
         <label>
           {t('Full name', 'पूरा नाम')}
-          <input required maxLength={60} pattern=".*\S.*" name="name" autoComplete="off" />
+          <input
+            required
+            maxLength={60}
+            pattern=".*\S.*"
+            name="name"
+            placeholder={t('As on your bank account', 'बैंक खाते के अनुसार पूरा नाम')}
+            autoComplete="off"
+          />
+          <small>{t('Use your legal name matching your bank account.', 'अपने बैंक खाते से मेल खाता पूरा नाम लिखें।')}</small>
         </label>
       )}
       <label>
@@ -124,22 +157,46 @@ function Access({ onEnter, showAdmin, signup }) {
           type="email"
           maxLength={254}
           name="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
           placeholder="investor@example.com"
           autoComplete="username"
         />
       </label>
       <label>
-        {t('Password', 'पासवर्ड')}
-        <input
-          required
-          type="password"
-          minLength={8}
-          maxLength={128}
-          placeholder={t('8 or more characters', 'कम से कम 8 अक्षर')}
-          name="password"
-          autoComplete={signup ? 'new-password' : 'current-password'}
-        />
+        <span className="between">
+          <span>{t('Password', 'पासवर्ड')}</span>
+          {!signup && app && (
+            <button type="button" className="textLink" disabled={busy} onClick={forgot}>
+              {t('Forgot password?', 'पासवर्ड भूल गए?')}
+            </button>
+          )}
+        </span>
+        <span className="pwWrap">
+          <input
+            required
+            type={showPw ? 'text' : 'password'}
+            minLength={8}
+            maxLength={128}
+            placeholder={t('8 or more characters', 'कम से कम 8 अक्षर')}
+            name="password"
+            autoComplete={signup ? 'new-password' : 'current-password'}
+          />
+          <button
+            type="button"
+            className="pwToggle"
+            onClick={() => setShowPw((v) => !v)}
+            aria-label={showPw ? t('Hide password', 'पासवर्ड छिपाएँ') : t('Show password', 'पासवर्ड दिखाएँ')}
+          >
+            {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
+          </button>
+        </span>
       </label>
+      {sent && (
+        <p className="notice" role="status">
+          {sent}
+        </p>
+      )}
       {error && (
         <span className="error" role="alert">
           {error}
@@ -165,7 +222,7 @@ function Access({ onEnter, showAdmin, signup }) {
   )
 }
 export default function Home({ page, session, enter, signOut, changeLang }) {
-  const { hi, t, error, busy } = useUI()
+  const { hi, t, error, community } = useUI()
   const signed = !!session
   const access = !signed && !['home', 'learn', 'faq', 'terms'].includes(page)
 
@@ -214,6 +271,10 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
           <>
             <section className={'intro ' + (access ? 'accessMode' : '')}>
               <div className="introText">
+                <span className="eyebrow">
+                  <i />
+                  {t('Gold & Silver Lending · India', 'सोना-चाँदी गिरवी कारोबार · भारत')}
+                </span>
                 <h1>
                   Sunaar Khata
                   <br />
@@ -263,19 +324,19 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
                   src={artwork}
                   alt=""
                   onError={(e) => {
-                    if (!e.target.src.endsWith('/coins.png')) e.target.src = '/coins.png'
+                    if (!e.target.src.endsWith('/coins-light.jpg')) e.target.src = '/coins-light.jpg'
                   }}
                 />
               )}
             </section>
             <div className="termsStrip">
               {[
-                [Wallet, '₹2,000', t('Minimum per investment', 'न्यूनतम निवेश')],
-                [Layers, '12%', t('Annual simple interest', 'वार्षिक साधारण ब्याज')],
+                [Wallet, '₹2,000', t('Minimum per investment', 'कम से कम निवेश')],
+                [Layers, '12%', t('Annual simple interest', 'सालाना साधारण ब्याज')],
                 [
                   CalendarDays,
                   t('12 months', '12 महीने'),
-                  t('Standard term, no lock-in', 'सामान्य अवधि, लॉक-इन नहीं'),
+                  t('Standard term, no lock-in', '12 महीने की अवधि, कोई लॉक-इन नहीं'),
                 ],
               ].map(([Icon, v, label]) => (
                 <div key={label}>
@@ -292,44 +353,45 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
             <p className="riskText">
               {t(
                 'Returns are estimates. Delayed payments and loss of principal are possible.',
-                'ब्याज अनुमानित है। भुगतान में देरी या मूलधन का नुकसान संभव है।',
+                'ब्याज अनुमानित है। पेमेंट में देरी या जमा रकम में नुकसान भी हो सकता है।',
               )}{' '}
               <a className="gold" href="#terms">
                 {t('Read risk disclosures', 'जोखिम पढ़ें')} ↗
               </a>
             </p>
             <div className="homeHeading between">
-              <h2>{t('What happens at withdrawal?', 'निकासी पर क्या होगा?')}</h2>
+              <h2>{t('What happens at withdrawal?', 'पैसे निकालने पर क्या होगा?')}</h2>
               <a href="#learn" className="textLink">
-                {t('Try calculator', 'गणना करें')}
+                {t('Try calculator', 'हिसाब लगाएँ')}
                 <ArrowRight size={15} />
               </a>
             </div>
             <div className="cards">
               {[
                 [
-                  t('Before one month', 'एक महीने से पहले'),
+                  t('Before one month', '1 महीने से पहले'),
                   t(
                     'Investor requests receive no interest. Only full withdrawal of an individual investment is available.',
-                    'निवेशक द्वारा निकासी पर ब्याज नहीं मिलता। एक निवेश की सिर्फ़ पूरी निकासी उपलब्ध है।',
+                    'अगर आप खुद 1 महीने से पहले पैसे निकालते हैं, तो ब्याज नहीं मिलेगा। एक निवेश के पूरे पैसे एक साथ ही निकलेंगे।',
                   ),
                 ],
                 [
-                  t('After one month', 'एक महीने के बाद'),
+                  t('After one month', '1 महीने के बाद'),
                   t(
                     'Before maturity, an investor request uses 7% annual simple interest for the elapsed period. Interest stops on request.',
-                    'परिपक्वता से पहले निवेशक के अनुरोध पर बीती अवधि के लिए 7% वार्षिक ब्याज। अनुरोध पर ब्याज रुकता है।',
+                    '12 महीने से पहले पैसे निकालने पर जितने दिन पैसे रहे, उस पर 7% सालाना ब्याज मिलेगा। रिक्वेस्ट भेजते ही ब्याज जुड़ना बंद होगा।',
                   ),
                 ],
                 [
-                  t('At maturity', 'परिपक्वता पर'),
+                  t('At maturity', '12 महीने पूरे होने पर'),
                   t(
                     'Withdraw principal and interest or request renewal if funding is available. Proposed processing takes 2–7 days.',
-                    'मूलधन और ब्याज लें या फ़ंडिंग उपलब्ध हो तो नवीनीकरण चुनें। प्रस्तावित प्रक्रिया 2–7 दिन है।',
+                    'पूरे पैसे और ब्याज निकालें या जगह होने पर दोबारा निवेश करें। पैसे वापस आने में लगभग 2–7 दिन लग सकते हैं।',
                   ),
                 ],
-              ].map(([title, body]) => (
-                <article key={title} className="card stack">
+              ].map(([title, body], idx) => (
+                <article key={title} className="card stack ruleCard">
+                  <span className="ruleIndex">0{idx + 1}</span>
                   <h3>{title}</h3>
                   <p>{body}</p>
                 </article>
@@ -338,6 +400,30 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
           </>
         )}
       </main>
+      <footer className="siteFooter">
+        <div className="siteFooterInner">
+          <div className="siteFooterBrand">
+            <strong>Sunaar Khata · {t('Growth Community', 'ग्रोथ कम्युनिटी')}</strong>
+            <small>
+              {t(
+                'Returns are estimates and not guaranteed. Delayed payments and principal loss are possible.',
+                'ब्याज अनुमानित है, पक्का नहीं। पेमेंट में देरी या जमा रकम में नुकसान संभव है।',
+              )}
+            </small>
+          </div>
+          <div className="siteFooterLinks">
+            <a href="#learn">{t('Investment calculator', 'ब्याज कैलकुलेटर')}</a>
+            <a href="#faq">{t('Frequently asked questions', 'जरूरी सवाल-जवाब')}</a>
+            <a href="#terms">{t('Terms & risk disclosures', 'शर्तें और जोखिम')}</a>
+            {community && (
+              <a href={community} target="_blank" rel="noreferrer" className="footerCommunity">
+                <MessageCircle size={15} />
+                {t('WhatsApp Community', 'WhatsApp कम्युनिटी')}
+              </a>
+            )}
+          </div>
+        </div>
+      </footer>
     </div>
   )
 }

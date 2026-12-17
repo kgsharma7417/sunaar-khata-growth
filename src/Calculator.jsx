@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Calculator as Icon, RotateCcw, Info } from 'lucide-react'
+import { Calculator as Icon, RotateCcw, Info, Sparkles } from 'lucide-react'
 import { money, useUI } from './ui'
 import { calculator, paise } from '../server/finance'
 
@@ -21,21 +21,54 @@ export function Calculator() {
   }
   const term =
     months === 0
-      ? t('Under one month', 'एक महीने से कम')
+      ? t('Under one month (0–29 days)', '1 महीने से कम (0–29 दिन)')
       : months + t(months === 1 ? ' month' : ' months', ' महीने')
   const message =
     value && +value < 2000
-      ? t('Minimum investment is ₹2,000.', 'न्यूनतम निवेश ₹2,000 है।')
-      : t('Enter an amount with up to two decimal places.', 'दो दशमलव तक सही राशि दर्ज करें।')
+      ? t('Minimum investment is ₹2,000.', 'कम से कम निवेश ₹2,000 है।')
+      : t('Enter an amount with up to two decimal places.', 'सही रकम लिखें (2 दशमलव तक)।')
   const reset = () => {
     setAmount('10000')
     setMonths(12)
     setBy('investor')
   }
+  const principalPaise = q ? paise(value) : 0
+  const gainPct = q && q.rate !== null && principalPaise > 0 ? ((q.interest / principalPaise) * 100).toFixed(2).replace(/\.00$/, '') : null
+  const scenarios = q
+    ? [
+        {
+          m: 0,
+          title: t('< 1 month (early exit)', '1 महीने से पहले निकासी'),
+          rate: '0%',
+          res: calculator({ amount: value, months: 0, by: 'investor' }),
+        },
+        {
+          m: 6,
+          title: t('6 months (mid-term exit)', '6 महीने में निकासी'),
+          rate: '7% p.a.',
+          res: calculator({ amount: value, months: 6, by: 'investor' }),
+        },
+        {
+          m: 12,
+          title: t('12 months (full term)', '12 महीने पूरे होने पर'),
+          rate: '12% p.a.',
+          res: calculator({ amount: value, months: 12, by: 'investor' }),
+        },
+      ]
+    : []
+
   return (
     <>
       <div className="between sectionTitle">
-        <h1>{t('Investment calculator', 'निवेश कैलकुलेटर')}</h1>
+        <div>
+          <h1>{t('Investment calculator', 'निवेश कैलकुलेटर')}</h1>
+          <p>
+            {t(
+              'Check how much interest you earn in 12 months versus withdrawing early.',
+              'देखें कि 12 महीने रखने पर कितना ब्याज बनेगा और समय से पहले निकालने पर कितना मिलेगा।',
+            )}
+          </p>
+        </div>
         <button className="textLink" onClick={reset}>
           <RotateCcw size={16} />
           {t('Reset', 'रीसेट')}
@@ -44,7 +77,7 @@ export function Calculator() {
       <div className="calcGrid">
         <section className="card stack calcInputs">
           <label>
-            {t('Investment amount', 'निवेश राशि')}
+            {t('Investment amount (Min ₹2,000)', 'कितने रुपये लगाने हैं? (कम से कम ₹2,000)')}
             <span className="rupeeInput">
               <span>₹</span>
               <input
@@ -70,12 +103,12 @@ export function Calculator() {
             ))}
           </div>
           <label>
-            {t('Duration', 'अवधि')}
+            {t('Holding duration', 'कितने समय तक पैसे रखने हैं?')}
             <select value={months} onChange={(e) => setMonths(Number(e.target.value))}>
               {Array.from({ length: 13 }, (_, i) => (
                 <option key={i} value={i}>
                   {i === 0
-                    ? t('Under one month', 'एक महीने से कम')
+                    ? t('Under one month (0–29 days)', '1 महीने से कम (0–29 दिन)')
                     : i + t(i === 1 ? ' month' : ' months', ' महीने')}
                 </option>
               ))}
@@ -92,10 +125,10 @@ export function Calculator() {
             onChange={(e) => setMonths(Number(e.target.value))}
           />
           <div className="byChoice">
-            <label>{t('Who requests settlement?', 'निपटान का अनुरोध कौन करेगा?')}</label>
+            <label>{t('Who is closing early?', 'समय से पहले हिसाब कौन बंद कर रहा है?')}</label>
             <div className="quick">
               {[
-                ['investor', t('Investor', 'निवेशक')],
+                ['investor', t('Investor', 'निवेशक (आप खुद)')],
                 ['shop', 'Sunaar Khata'],
               ].map(([key, label]) => (
                 <button aria-pressed={key === by} key={key} onClick={() => setBy(key)}>
@@ -103,12 +136,31 @@ export function Calculator() {
                 </button>
               ))}
             </div>
+            <small className="calcHelper">
+              {by === 'investor'
+                ? t(
+                    'Before 12 months: 0% under 1 month, 7% p.a. after 1 month.',
+                    '12 महीने से पहले खुद निकालने पर: 1 महीने से कम में 0% और 1 महीने बाद 7% सालाना ब्याज।',
+                  )
+                : t(
+                    'If Sunaar Khata closes after 1 month, full 12% p.a. applies.',
+                    'अगर Sunaar Khata खुद 1 महीने बाद हिसाब बंद करे, तो पूरा 12% सालाना ब्याज मिलता है।',
+                  )}
+            </small>
           </div>
         </section>
         <section className="card calcResult" aria-live="polite">
-          <div className="calcLabel">
-            <Icon size={20} />
-            {t('Estimated payout', 'अनुमानित भुगतान')}
+          <div className="between">
+            <div className="calcLabel">
+              <Icon size={20} />
+              {t('Estimated payout', 'अनुमानित कुल रकम')}
+            </div>
+            {gainPct !== null && (
+              <span className="calcBadge">
+                <Sparkles size={13} />
+                +{gainPct}% {t('return', 'बढ़त')}
+              </span>
+            )}
           </div>
           {!q ? (
             <p>{message}</p>
@@ -116,7 +168,7 @@ export function Calculator() {
             <p>
               {t(
                 'The shop settlement rule for less than one month is still undecided.',
-                'एक महीने से पहले दुकान द्वारा निपटान का नियम अभी तय नहीं है।',
+                '1 महीने से पहले दुकान द्वारा हिसाब पूरा करने का नियम अभी तय नहीं हुआ है।',
               )}
             </p>
           ) : (
@@ -126,45 +178,70 @@ export function Calculator() {
                 <div className="rateRing" style={{ '--portion': (q.interest / q.total) * 100 + '%' }}>
                   <div>
                     <b>{q.rate}%</b>
-                    <small>{t('per year', 'प्रति वर्ष')}</small>
+                    <small>{t('per year', 'सालाना')}</small>
                   </div>
                 </div>
                 <div className="resultLines">
                   <div>
-                    <span>{t('Principal', 'मूलधन')}</span>
-                    <strong>{money(paise(value), true)}</strong>
+                    <span>{t('Principal', 'आपकी जमा रकम')}</span>
+                    <strong>{money(principalPaise, true)}</strong>
                   </div>
                   <div>
-                    <span>{t('Interest', 'ब्याज')}</span>
-                    <strong className="green">{money(q.interest, true)}</strong>
+                    <span>{t('Interest', 'जुड़ने वाला ब्याज')}</span>
+                    <strong className="green">+{money(q.interest, true)}</strong>
                   </div>
                 </div>
               </div>
-              <p>
-                {months === 12
+              <div className="calcFormula">
+                {months === 0
                   ? t(
-                      'At maturity, 12% simple interest applies for one year.',
-                      'अवधि पूरी होने पर एक साल का 12% साधारण ब्याज लागू है।',
+                      'Withdrawing before 1 month gives 0% interest — only principal returns.',
+                      '1 महीने से पहले निकालने पर ब्याज 0% रहता है — सिर्फ़ जमा रकम वापस मिलती है।',
                     )
-                  : months === 0
-                    ? t(
-                        'An investor withdrawal before one month earns no interest.',
-                        'एक महीने से पहले निवेशक द्वारा निकासी पर ब्याज नहीं मिलता।',
-                      )
-                    : t(
-                        q.rate + '% annual simple interest for ' + term + '.',
-                        term + ' के लिए ' + q.rate + '% वार्षिक साधारण ब्याज।',
-                      )}
-              </p>
+                  : t(
+                      `Formula: ${money(principalPaise)} × ${q.rate}% × (${months}/12 months) = ${money(q.interest, true)}`,
+                      `हिसाब: ${money(principalPaise)} × ${q.rate}% × (${months}/12 महीने) = ${money(q.interest, true)} ब्याज`,
+                    )}
+              </div>
             </>
           )}
         </section>
       </div>
+      {q && (
+        <section className="card stack calcCompareWrap">
+          <div className="between">
+            <strong>{t('Compare by duration (click to preview)', 'समय के हिसाब से तुलना (क्लिक करके देखें)')}</strong>
+            <small>{t('Based on ', 'आधार रकम: ') + money(principalPaise)}</small>
+          </div>
+          <div className="calcCompare">
+            {scenarios.map((s) => (
+              <button
+                key={s.m}
+                type="button"
+                className={'calcScenario' + (months === s.m && by === 'investor' ? ' active' : '')}
+                onClick={() => {
+                  setMonths(s.m)
+                  setBy('investor')
+                }}
+              >
+                <span className="calcScenarioTop">
+                  <small>{s.title}</small>
+                  <b>{s.rate}</b>
+                </span>
+                <strong>{money(s.res.total, true)}</strong>
+                <span className="green">
+                  +{money(s.res.interest, true)} {t('interest', 'ब्याज')}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="hint">
         <Info size={18} />
         {t(
-          'Examples use proportional months. Early withdrawal uses elapsed days. This estimate is not a guaranteed payment.',
-          'यह उदाहरण महीनों के अनुपात पर है। समय से पहले निकासी की गणना दिनों से होती है। भुगतान की गारंटी नहीं है।',
+          'Examples use proportional months. Real early withdrawal uses exact elapsed days (days ÷ 365). This estimate is not a guaranteed payment.',
+          'यहाँ महीनों के हिसाब से अंदाज़ा दिखाया गया है। असल जल्दी निकासी में जितने दिन पैसा रहा (दिन ÷ 365) उस हिसाब से ब्याज जुड़ता है। यह गारंटी नहीं है।',
         )}
       </div>
     </>

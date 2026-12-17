@@ -1,6 +1,6 @@
 import { imageDigest } from './images.js'
 import { randomUUID } from 'node:crypto'
-import { check, quote, capacity, status, paise, iso, simple, YEAR, MIN, month, days } from './finance.js'
+import { check, quote, capacity, status, paise, iso, simple, YEAR, MIN, month, days, STATES, ageFromDob } from './finance.js'
 
 const id = (prefix, n) => 'SK-' + prefix + '-' + String(n).padStart(3, '0')
 const get = (items, key) => items.find((i) => i.id === key)
@@ -8,6 +8,12 @@ const methods = ['UPI', 'Bank transfer', 'Cash']
 const total = (items, field) => items.reduce((n, i) => n + i[field], 0)
 const validDate = (s) =>
   /^202[0-9]-\d\d-\d\d$|^20[3-9]\d-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s)) && iso(s) === s
+const validDob = (s, today) => {
+  if (typeof s !== 'string' || !/^(?:19\d\d|20\d\d)-\d\d-\d\d$/.test(s)) return false
+  if (!Number.isFinite(Date.parse(s)) || iso(s) !== s || s > today) return false
+  const age = ageFromDob(s, today)
+  return age !== null && age >= 18 && age <= 120
+}
 function transaction(s, owner, type, amount, method, date, investment, ref = randomUUID()) {
   check(!s.events.some((e) => e.ref === ref), 'duplicate')
   const event = { id: id('TX', s.events.length + 1), owner, type, amount, method, date, investment, ref }
@@ -136,24 +142,29 @@ function reference(s, value) {
 function validateUTR(ref) {
   check(/^(?!DEMO|TEST)(?=.*[0-9])[A-Z0-9]{8,35}$/.test(ref), 'reference')
 }
-function recipient(a) {
+function recipient(a, existing = null) {
   const value = { name: text(a.payee) }
   check(/\p{L}/u.test(value.name) && a.checked === 'yes', 'destination')
   if (a.upi) {
-    check(typeof a.upi === 'string' && /^[a-z0-9._-]{2,100}@[a-z0-9]{2,64}$/i.test(a.upi), 'destination')
-    value.upi = a.upi
+    const upi = typeof a.upi === 'string' ? a.upi.trim().toLowerCase() : ''
+    check(upi.length <= 165 && /^[a-z0-9._-]{2,100}@[a-z0-9]{2,64}$/i.test(upi), 'destination')
+    value.upi = upi
   }
-  if (a.account || a.ifsc || a.repeatAccount) {
+  const bankName = typeof a.bankName === 'string' && a.bankName.trim() ? text(a.bankName) : ''
+  if (bankName) check(/\p{L}/u.test(bankName), 'destination')
+  if (a.account || a.ifsc || a.repeatAccount || bankName) {
+    const account = typeof a.account === 'string' ? a.account.trim() : ''
+    const repeat = typeof a.repeatAccount === 'string' ? a.repeatAccount.trim() : ''
+    const ifsc = typeof a.ifsc === 'string' ? a.ifsc.trim().toUpperCase() : ''
     check(
-      typeof a.account === 'string' &&
-        /^\d{6,22}$/.test(a.account) &&
-        a.account === a.repeatAccount &&
-        typeof a.ifsc === 'string' &&
-        /^[A-Z]{4}0[A-Z0-9]{6}$/i.test(a.ifsc),
+      /^\d{6,22}$/.test(account) &&
+        (account === existing?.account ? !repeat || repeat === account : account === repeat) &&
+        /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc),
       'destination',
     )
-    value.account = a.account
-    value.ifsc = a.ifsc.toUpperCase()
+    if (bankName) value.bankName = bankName
+    value.account = account
+    value.ifsc = ifsc
   }
   check(value.upi || value.account, 'destination')
   return value
@@ -177,6 +188,7 @@ function payerDetails(action) {
 }
 export const adminActions = [
   'round',
+  'business',
   'state',
   'payment',
   'review',
@@ -196,16 +208,55 @@ export function change(s, a, user, admin = false) {
   switch (a.type) {
     case 'profile': {
       const p = get(s.users, user)
-      if (s.live && p.name !== text(a.name)) {
+      const str = (v) => (v == null || v === '' ? '' : (check(typeof v === 'string'), v.trim()))
+      const nextName = text(a.name)
+      const state = str(a.state)
+      if (state) check(STATES.includes(state))
+      const city = str(a.city) ? text(a.city) : ''
+      if (city) check(/\p{L}/u.test(city))
+      const phone = str(a.phone)
+      if (phone) check(/^[6-9]\d{9}$/.test(phone), 'mobile')
+      const dob = str(a.dob)
+      if (dob) check(validDob(dob, date), 'dob')
+      const upi = str(a.upi).toLowerCase()
+      if (upi) check(upi.length <= 165 && /^[a-z0-9._-]{2,100}@[a-z0-9]{2,64}$/i.test(upi), 'payout')
+      const bankName = str(a.bankName) ? text(a.bankName) : ''
+      const account = str(a.account)
+      const repeatAccount = str(a.repeatAccount)
+      const ifsc = str(a.ifsc).toUpperCase()
+      let nextBank = null
+      if (account || bankName || ifsc) {
         check(
-          !s.payments.some((p) => p.owner === user && ['Reserved', 'Pending'].includes(p.status)),
+          /^\d{6,22}$/.test(account) &&
+            /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc) &&
+            (!bankName || /\p{L}/u.test(bankName)) &&
+            (account === p.bank?.account ? !repeatAccount || repeatAccount === account : account === repeatAccount),
+          'payout',
+        )
+        nextBank = { bankName, account, ifsc }
+      }
+      const identityChanged =
+        p.name !== nextName ||
+        (p.dob || '') !== dob ||
+        (p.upi || '') !== upi ||
+        JSON.stringify(p.bank || null) !== JSON.stringify(nextBank)
+      if (s.live && identityChanged) {
+        check(
+          !s.payments.some((pay) => pay.owner === user && ['Reserved', 'Pending'].includes(pay.status)) &&
+            !s.requests.some((req) => req.owner === user && req.status !== 'Completed'),
           'reserved',
         )
         p.verified = false
       }
-      p.name = text(a.name)
+      p.name = nextName
+      p.state = state || null
+      p.city = city || null
+      p.phone = phone || null
+      p.dob = dob || null
+      p.upi = upi || null
+      p.bank = nextBank
       if (a.nominee) {
-        check(/^[6-9]\d{9}$/.test(a.mobile), 'mobile')
+        check(typeof a.mobile === 'string' && /^[6-9]\d{9}$/.test(a.mobile), 'mobile')
         p.nominee = { name: text(a.nominee), mobile: a.mobile, relationship: text(a.relationship) }
       } else p.nominee = null
       break
@@ -216,12 +267,44 @@ export function change(s, a, user, admin = false) {
       get(s.users, a.user).verified = true
       subject = a.user
       break
+    case 'business': {
+      check(s.live)
+      const next = recipient(a, s.businessAccount)
+      const supportPhone = typeof a.supportPhone === 'string' ? a.supportPhone.trim() : ''
+      const supportEmail = typeof a.supportEmail === 'string' ? a.supportEmail.trim().toLowerCase() : ''
+      const supportHours = typeof a.supportHours === 'string' ? a.supportHours.trim() : ''
+      const supportAddress = typeof a.supportAddress === 'string' ? a.supportAddress.trim() : ''
+      if (supportPhone) {
+        check(/^[6-9]\d{9}$/.test(supportPhone), 'mobile')
+        next.supportPhone = supportPhone
+      }
+      if (supportEmail) {
+        check(supportEmail.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(supportEmail), 'invalid')
+        next.supportEmail = supportEmail
+      }
+      if (supportHours) next.supportHours = text(supportHours)
+      if (supportAddress) next.supportAddress = text(supportAddress)
+      s.businessAccount = next
+      subject = 'business'
+      break
+    }
     case 'round': {
       const amount = paise(a.amount)
       check(amount >= MIN && validDate(a.start) && a.start >= date && validDate(a.end) && a.end >= a.start)
       const created = round(s, amount, a.start, a.end)
       if (s.live) {
-        created.recipient = recipient(a)
+        const b = s.businessAccount
+        created.recipient =
+          a.useSaved === 'yes'
+            ? (check(b && a.checked === 'yes', 'destination'),
+              {
+                name: b.name,
+                ...(b.upi ? { upi: b.upi } : {}),
+                ...(b.bankName ? { bankName: b.bankName } : {}),
+                ...(b.account ? { account: b.account, ifsc: b.ifsc } : {}),
+              })
+            : recipient(a, b)
+        s.businessAccount ||= created.recipient
         created.held = 0
       }
       subject = created.id
@@ -252,14 +335,17 @@ export function change(s, a, user, admin = false) {
         )
         subject = id('PAY', s.payments.length + 1)
         r.held += amount
-        const { name, upi, account, ifsc } = r.recipient
+        const { name, upi, bankName, account, ifsc } = r.recipient
         s.payments.unshift({
           id: subject,
           owner: user,
           round: r.id,
           amount,
           method: a.method,
-          recipient: a.method === 'UPI' ? { name, upi } : { name, account, ifsc },
+          recipient:
+            a.method === 'UPI'
+              ? { name, upi }
+              : { name, ...(bankName ? { bankName } : {}), account, ifsc },
           investorName: investor.name,
           date,
           status: 'Reserved',
@@ -507,7 +593,31 @@ function series(s, items) {
   })
 }
 export function view(s, user, admin = false) {
-  const profile = ({ id, name, nominee, verified, email }) => ({ id, name, nominee, verified, email })
+  const profile = ({
+    id,
+    name,
+    nominee,
+    verified,
+    email,
+    state = null,
+    city = null,
+    phone = null,
+    dob = null,
+    upi = null,
+    bank = null,
+  }) => ({
+    id,
+    name,
+    nominee,
+    verified,
+    email,
+    state,
+    city,
+    phone,
+    dob,
+    upi,
+    bank,
+  })
   const own = (i) => admin || i.owner === user
   const items = s.items.filter(own).map((i) => {
     const request = pending(s, i)
@@ -633,8 +743,18 @@ export function view(s, user, admin = false) {
       active: active.length,
       completed: items.length - active.length,
     },
+    support: s.businessAccount
+      ? {
+          name: s.businessAccount.name || 'Sunaar Khata Jewellers',
+          phone: s.businessAccount.supportPhone || '',
+          email: s.businessAccount.supportEmail || '',
+          hours: s.businessAccount.supportHours || '',
+          address: s.businessAccount.supportAddress || '',
+        }
+      : null,
     ...(admin
       ? {
+          businessAccount: s.businessAccount || null,
           tracking,
           users: tracking.accounts,
           reserveBalance: s.reserves[0]?.amount ?? 0,

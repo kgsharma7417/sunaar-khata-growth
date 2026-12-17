@@ -13,36 +13,90 @@ import {
   ArrowDownToLine,
   ReceiptText,
   ChevronDown,
+  Landmark,
+  ShieldAlert,
 } from 'lucide-react'
 import { InvestmentTable, RoundCard } from './Dashboard'
 import { PaymentDetails } from './PaymentDetails'
 import { useUI, Tag, Row, Empty, money, date } from './ui'
+import { STATES, ageFromDob, month } from '../server/finance'
 import Activity from './Activity'
 import { api } from './services'
-import Admin, { Investors, SearchBox, matches, ReviewActions, PaymentActions } from './Admin'
+import Admin, { Investors, BusinessAccount, SearchBox, matches, ReviewActions, PaymentActions } from './Admin'
 
 import { Calculator } from './Calculator'
 export { Calculator }
 function Profile() {
   const {
-    d: { profile: p },
+    d: { profile: p, payments, requests, date: today },
     t,
     run,
     busy,
   } = useUI()
   const [nominee, select] = useState(!!p.nominee)
+  const [fullName, setFullName] = useState(p.name)
+  const [phone, setPhone] = useState(p.phone || '')
+  const [state, setState] = useState(p.state || '')
+  const [city, setCity] = useState(p.city || '')
+  const [dob, setDob] = useState(p.dob || '')
+  const [upi, setUpi] = useState(p.upi || '')
+  const [bankName, setBankName] = useState(p.bank?.bankName || '')
+  const [account, setAccount] = useState(p.bank?.account || '')
+  const [repeatAccount, setRepeatAccount] = useState(p.bank?.account || '')
+  const [ifsc, setIfsc] = useState(p.bank?.ifsc || '')
+  const [nomineeName, setNomineeName] = useState(p.nominee?.name || '')
+  const [mobile, setMobile] = useState(p.nominee?.mobile || '')
+  const [relationship, setRelationship] = useState(p.nominee?.relationship || '')
+
+  const hasActiveLock =
+    payments.some((pay) => ['Reserved', 'Pending'].includes(pay.status)) ||
+    requests.some((req) => req.status !== 'Completed')
+  const computedAge = dob ? ageFromDob(dob, today) : null
+  const underAge = computedAge !== null && (computedAge < 18 || computedAge > 120)
+  const badUpi = !!upi.trim() && !/^[a-z0-9._-]{2,100}@[a-z0-9]{2,64}$/i.test(upi.trim())
+  const bankAny = !!(bankName.trim() || account || ifsc)
+  const badAccount = !!account && !/^\d{6,22}$/.test(account)
+  const accountMismatch = !!account && account !== repeatAccount
+  const badIfsc = !!ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)
+  const bankIncomplete = bankAny && (!account || !ifsc || account !== repeatAccount || badAccount || badIfsc)
+  const sensitiveChanged =
+    fullName.trim() !== p.name ||
+    dob !== (p.dob || '') ||
+    upi.trim().toLowerCase() !== (p.upi || '') ||
+    bankName.trim() !== (p.bank?.bankName || '') ||
+    account !== (p.bank?.account || '') ||
+    ifsc !== (p.bank?.ifsc || '')
+  const isDirty =
+    sensitiveChanged ||
+    phone !== (p.phone || '') ||
+    state !== (p.state || '') ||
+    city.trim() !== (p.city || '') ||
+    nominee !== !!p.nominee ||
+    (nominee &&
+      (nomineeName.trim() !== (p.nominee?.name || '') ||
+        mobile !== (p.nominee?.mobile || '') ||
+        relationship.trim() !== (p.nominee?.relationship || '')))
+  const invalid = underAge || badUpi || bankIncomplete
+  const maxDob = month(today, -216)
+
   return (
     <form
       className="stack"
       onSubmit={(e) => {
         e.preventDefault()
+        if (!isDirty || invalid) return
         run({ type: 'profile', ...Object.fromEntries(new FormData(e.currentTarget)) })
       }}
     >
       <div className="between sectionTitle">
         <div>
-          <h1>{t('Account details', 'खाते की जानकारी')}</h1>
-          <p>{t('Use your name as it appears on your bank account.', 'बैंक खाते में दर्ज अपना नाम भरें।')}</p>
+          <h1>{t('Account details', 'मेरे खाते की जानकारी')}</h1>
+          <p>
+            {t(
+              'Save your personal details and bank / UPI once to pre-fill investments and payouts.',
+              'अपनी व्यक्तिगत और बैंक / UPI की जानकारी एक बार सेव करें, ताकि निवेश करते समय बार-बार भरनी न पड़े।',
+            )}
+          </p>
         </div>
       </div>
       <div className="cards profiles">
@@ -59,35 +113,236 @@ function Profile() {
             </div>
           </div>
           <label>
-            {t('Full name', 'पूरा नाम')}
-            <input name="name" required maxLength="60" defaultValue={p.name} />
+            {t('Full name (as on bank account)', 'पूरा नाम (बैंक खाते के अनुसार)')}
+            <input
+              name="name"
+              required
+              maxLength="60"
+              readOnly={hasActiveLock}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+            />
           </label>
+          <div className="profileSubgrid">
+            <label>
+              {t('Mobile number', 'मोबाइल नंबर')}
+              <input
+                name="phone"
+                pattern="[6-9][0-9]{9}"
+                maxLength={10}
+                placeholder="9876543210"
+                inputMode="numeric"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+              />
+            </label>
+            <label>
+              <span className="between">
+                <span>{t('Date of birth', 'जन्म की तारीख')}</span>
+                {computedAge !== null && computedAge >= 0 && computedAge <= 120 && (
+                  <small className={'ageBadge ' + (underAge ? 'bad' : '')}>
+                    {t('Age', 'उम्र')}: {computedAge} {t('yrs', 'साल')}
+                  </small>
+                )}
+              </span>
+              <input
+                type="date"
+                name="dob"
+                min="1900-01-01"
+                max={maxDob}
+                readOnly={hasActiveLock}
+                value={dob}
+                aria-invalid={underAge}
+                onChange={(e) => setDob(e.target.value)}
+              />
+              {underAge && (
+                <small className="error">
+                  {t('Minimum age is 18 years.', 'उम्र कम से कम 18 साल होनी चाहिए।')}
+                </small>
+              )}
+            </label>
+            <label>
+              {t('State', 'राज्य')}
+              <select name="state" value={state} onChange={(e) => setState(e.target.value)}>
+                <option value="">{t('Select state / UT', 'अपना राज्य चुनें')}</option>
+                {STATES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t('City / District', 'शहर / ज़िला')}
+              <input
+                name="city"
+                maxLength="60"
+                placeholder={t('Optional', 'जरूरी नहीं')}
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+              />
+            </label>
+          </div>
           {p.email && <Row label={t('Email', 'ईमेल')}>{p.email}</Row>}
           <Row label={t('Admin review', 'एडमिन की जाँच')}>
             <Tag value={p.verified ? 'Completed' : 'Pending'} />
           </Row>
+          {hasActiveLock && (
+            <small>
+              {t(
+                'Name, DOB, and bank/UPI details are locked while a payment or withdrawal is active.',
+                'जब तक कोई पेमेंट या निकासी चल रही है, तब तक नाम, जन्म की तारीख और बैंक/UPI बदला नहीं जा सकता।',
+              )}
+            </small>
+          )}
+          {!hasActiveLock && sensitiveChanged && (
+            <p className="notice">
+              {t(
+                'Saving changes to name, DOB, or bank/UPI will reset Admin review to Pending until verified.',
+                'नाम, जन्म की तारीख या बैंक/UPI बदलने पर एडमिन जाँच फिर से पेंडिंग (Pending) हो जाएगी।',
+              )}
+            </p>
+          )}
           <p>
             {t(
-              'Changing your name requires another admin review. Never share passwords or an OTP.',
-              'नाम बदलने पर एडमिन दोबारा जाँच करेंगे। पासवर्ड या OTP कभी साझा न करें।',
+              'Changing your name or payout details requires another admin review. Never share passwords or an OTP.',
+              'नाम या बैंक जानकारी बदलने पर एडमिन दोबारा जाँच करेंगे। पासवर्ड या OTP किसी को न बताएँ।',
             )}
           </p>
         </section>
+
         <section className="card stack">
+          <div className="between cardTitleHead">
+            <div className="cardTitle">
+              <span>
+                <Landmark />
+              </span>
+              <div>
+                <h2>{t('Bank & UPI details', 'बैंक और UPI की जानकारी')}</h2>
+                <small>{t('Auto-fills your transfers & payouts', 'निवेश और पैसे निकालने में अपने आप भरेगा')}</small>
+              </div>
+            </div>
+            {(p.upi || p.bank) && <Tag value="Active" />}
+          </div>
+          <label>
+            UPI ID
+            <input
+              name="upi"
+              maxLength={165}
+              placeholder="name@bank"
+              autoCapitalize="none"
+              autoComplete="off"
+              readOnly={hasActiveLock}
+              value={upi}
+              aria-invalid={badUpi}
+              onChange={(e) => setUpi(e.target.value)}
+            />
+            {badUpi && (
+              <small className="error">
+                {t('Enter a valid UPI ID such as name@bank.', 'सही UPI ID लिखें, जैसे name@bank')}
+              </small>
+            )}
+          </label>
+          <div className="proofChoice">{t('and / or bank account', 'और / या बैंक खाता')}</div>
+          <label>
+            {t('Bank name', 'बैंक का नाम')}
+            <input
+              name="bankName"
+              maxLength={60}
+              placeholder={t('e.g. State Bank of India', 'जैसे State Bank of India')}
+              readOnly={hasActiveLock}
+              value={bankName}
+              onChange={(e) => setBankName(e.target.value)}
+            />
+          </label>
+          <div className="profileSubgrid">
+            <label>
+              {t('Bank account number', 'बैंक खाता नंबर')}
+              <input
+                name="account"
+                inputMode="numeric"
+                maxLength={22}
+                autoComplete="off"
+                placeholder="6–22 digits"
+                readOnly={hasActiveLock}
+                required={bankAny}
+                value={account}
+                aria-invalid={badAccount}
+                onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, '')
+                  setAccount(val)
+                  if (val !== p.bank?.account && repeatAccount === p.bank?.account) {
+                    setRepeatAccount('')
+                  }
+                }}
+              />
+              {badAccount && (
+                <small className="error">
+                  {t('Enter 6–22 digits.', '6 से 22 अंक भरें।')}
+                </small>
+              )}
+            </label>
+            <label>
+              {t('Confirm account number', 'खाता नंबर दोहराएँ')}
+              <input
+                name="repeatAccount"
+                inputMode="numeric"
+                maxLength={22}
+                autoComplete="off"
+                readOnly={hasActiveLock}
+                required={!!account && account !== (p.bank?.account || '')}
+                value={repeatAccount}
+                aria-invalid={accountMismatch}
+                onChange={(e) => setRepeatAccount(e.target.value.replace(/\D/g, ''))}
+              />
+              {accountMismatch && (
+                <small className="error">
+                  {t('Account numbers do not match.', 'खाता नंबर मेल नहीं खाते।')}
+                </small>
+              )}
+            </label>
+          </div>
+          <label>
+            IFSC
+            <input
+              name="ifsc"
+              maxLength={11}
+              placeholder="SBIN0001234"
+              readOnly={hasActiveLock}
+              required={bankAny}
+              value={ifsc}
+              aria-invalid={badIfsc}
+              onChange={(e) => setIfsc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+            />
+            {badIfsc && (
+              <small className="error">
+                {t('Enter an 11-character IFSC (e.g. SBIN0001234).', '11 अक्षरों का सही IFSC भरें।')}
+              </small>
+            )}
+          </label>
+          <p>
+            {t(
+              'Stored privately for pre-filling transfers and verifying withdrawals to your own account.',
+              'यह जानकारी गोपनीय रहती है। निवेश करते समय यह अपने आप भरेगी और पैसे इसी खाते में वापस जाँचे जाएँगे।',
+            )}
+          </p>
+        </section>
+
+        <section className="card stack profileFull">
           <div className="cardTitle">
             <span>
               <Users />
             </span>
             <div>
               <h2>{t('Nominee', 'नॉमिनी')}</h2>
-              <small>{t('Optional', 'वैकल्पिक')}</small>
+              <small>{t('Optional', 'ज़रूरी नहीं (ऑप्शनल)')}</small>
             </div>
           </div>
           {!nominee && (
             <p>
               {t(
                 'Name a person for a future claim. Verification of documents and succession rules would apply.',
-                'भविष्य के दावे के लिए एक व्यक्ति चुनें। दस्तावेज़ और उत्तराधिकार के नियमों की जाँच लागू होगी।',
+                'परिवार के किसी व्यक्ति का नाम जोड़ें। आगे चलकर दावे के समय कागज़ात और कानूनी नियमों की जाँच लागू होगी।',
               )}
             </p>
           )}
@@ -96,10 +351,16 @@ function Profile() {
             {t('Add nominee details', 'नॉमिनी की जानकारी जोड़ें')}
           </label>
           {nominee && (
-            <>
+            <div className="nomineeGrid">
               <label>
                 {t('Nominee name', 'नॉमिनी का नाम')}
-                <input name="nominee" required maxLength="60" defaultValue={p.nominee?.name} />
+                <input
+                  name="nominee"
+                  required
+                  maxLength="60"
+                  value={nomineeName}
+                  onChange={(e) => setNomineeName(e.target.value)}
+                />
               </label>
               <label>
                 {t('Mobile number', 'मोबाइल नंबर')}
@@ -107,19 +368,29 @@ function Profile() {
                   name="mobile"
                   required
                   pattern="[6-9][0-9]{9}"
+                  maxLength={10}
+                  placeholder="9876543210"
                   inputMode="numeric"
-                  defaultValue={p.nominee?.mobile}
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))}
                 />
+                <small>{t('10-digit mobile number (starts with 6–9)', '10 अंकों का मोबाइल नंबर (6–9 से शुरू)')}</small>
               </label>
               <label>
                 {t('Relationship', 'रिश्ता')}
-                <input name="relationship" required maxLength="60" defaultValue={p.nominee?.relationship} />
+                <input
+                  name="relationship"
+                  required
+                  maxLength="60"
+                  value={relationship}
+                  onChange={(e) => setRelationship(e.target.value)}
+                />
               </label>
-            </>
+            </div>
           )}
         </section>
       </div>
-      <button disabled={busy} className="btn primary">
+      <button disabled={busy || !isDirty || invalid} className="btn primary">
         {t('Save profile', 'सेव करें')}
       </button>
     </form>
@@ -163,6 +434,18 @@ function Payments() {
                 </option>
               ))}
             </select>
+            {(status || q) && (
+              <button
+                type="button"
+                className="textLink"
+                onClick={() => {
+                  filter('')
+                  search('')
+                }}
+              >
+                {t('Clear filters', 'फ़िल्टर हटाएँ')}
+              </button>
+            )}
           </>
         )}
       </div>
@@ -224,10 +507,10 @@ function Withdrawals() {
   const { d, t, tr, open, admin, hi } = useUI()
 
   const labels = {
-    Full: t('Full withdrawal', 'पूरी निकासी'),
-    Settlement: t('Shop settlement', 'दुकान से निपटान'),
-    Principal: t('Principal renewal', 'मूलधन नवीनीकरण'),
-    Total: t('Full renewal', 'पूर्ण नवीनीकरण'),
+    Full: t('Full withdrawal', 'पूरे पैसे निकालना'),
+    Settlement: t('Shop settlement', 'दुकान से हिसाब पूरा'),
+    Principal: t('Principal renewal', 'जमा रकम दोबारा निवेश'),
+    Total: t('Full renewal', 'ब्याज सहित दोबारा निवेश'),
   }
   const results = d.requests.filter(
     (w) =>
@@ -237,35 +520,35 @@ function Withdrawals() {
         tr(w.status).includes(q)),
   )
   const summary = [
-    [Clock3, t('In progress', 'प्रक्रिया में'), d.summary.pending],
+    [Clock3, t('In progress', 'प्रोसेस में'), d.summary.pending],
     [CircleCheck, t('Completed', 'पूरे हुए'), d.requests.length - d.summary.pending],
-    [Wallet, t('Total paid out', 'कुल भुगतान'), money(d.summary.cashPaid, true)],
+    [Wallet, t('Total paid out', 'कुल मिले पैसे'), money(d.summary.cashPaid, true)],
   ]
   return (
     <>
       <div className="between sectionTitle">
         <div>
-          <h1>{t('Withdrawals & renewals', 'निकासी और नवीनीकरण')}</h1>
+          <h1>{t('Withdrawals & renewals', 'पैसे निकालना और दोबारा निवेश')}</h1>
           <p>
             {t(
               admin
                 ? 'Review requests, start a shop settlement or retry a failed payout.'
                 : 'Select one investment for a full withdrawal. Interest stops on the request date.',
               admin
-                ? 'अनुरोध जाँचें, दुकान से निपटान करें या विफल भुगतान दोबारा शुरू करें।'
-                : 'पूरी निकासी के लिए एक निवेश चुनें। अनुरोध की तारीख से ब्याज रुकता है।',
+                ? 'निकासी की रिक्वेस्ट जाँचें, दुकान से हिसाब पूरा करें या फ़ेल हुए पेमेंट दोबारा करें।'
+                : 'पैसे निकालने के लिए कोई एक निवेश चुनें। रिक्वेस्ट भेजने के दिन से ब्याज रुक जाता है।',
             )}
           </p>
         </div>
         {admin ? (
           <button className="btn primary" onClick={() => open('choose')}>
             <Plus size={17} />
-            {t('Shop settlement', 'दुकान से निपटान')}
+            {t('Shop settlement', 'दुकान से हिसाब')}
           </button>
         ) : (
           <button className="btn primary" onClick={() => open('choose')}>
             <Plus size={17} />
-            {t('New request', 'नया अनुरोध')}
+            {t('New request', 'नई रिक्वेस्ट')}
           </button>
         )}
       </div>
@@ -286,6 +569,18 @@ function Withdrawals() {
         <div className="between adminTools">
           <h2>{t('Request history', 'अनुरोध इतिहास')}</h2>
           <SearchBox value={q} onChange={search} label={t('Search requests', 'अनुरोध खोजें')} />
+          {(q || status !== 'all') && (
+            <button
+              type="button"
+              className="textLink"
+              onClick={() => {
+                search('')
+                filter('all')
+              }}
+            >
+              {t('Clear filters', 'फ़िल्टर हटाएँ')}
+            </button>
+          )}
         </div>
         <div className="historyTabs">
           {[
@@ -325,21 +620,21 @@ function Withdrawals() {
               <div className="withdrawDetail">
                 <Row label={t('Investment ID', 'निवेश आईडी')}>{w.investment}</Row>
                 {admin && <Row label={t('Investor', 'निवेशक')}>{w.owner}</Row>}
-                <Row label={t('Principal', 'मूलधन')}>
+                <Row label={t('Principal', 'जमा रकम')}>
                   {money(d.items.find((i) => i.id === w.investment)?.amount, true)}
                 </Row>
                 <Row label={t('Interest', 'ब्याज') + ' · ' + w.rate + '%'}>{money(w.interest, true)}</Row>
-                <Row label={t('Payout', 'भुगतान')}>
+                <Row label={t('Payout', 'वापस मिलने वाली रकम')}>
                   {money(w.cash, true)} · {tr(w.method)}
                 </Row>
                 {!!w.renewal && (
-                  <Row label={t('Renewal', 'नवीनीकरण')}>
+                  <Row label={t('Renewal', 'दोबारा निवेश')}>
                     {money(w.renewal, true)} · {w.round}
                   </Row>
                 )}
                 {w.completed && <Row label={t('Completed on', 'पूरा हुआ')}>{date(w.completed, hi)}</Row>}
-                {w.ref && <Row label={t('Reference', 'संदर्भ')}>{w.ref}</Row>}
-                {w.renewed && <Row label={t('Renewed as', 'नया निवेश')}>{w.renewed}</Row>}
+                {w.ref && <Row label={t('Reference', 'रेफ़रेंस / UTR')}>{w.ref}</Row>}
+                {w.renewed && <Row label={t('Renewed as', 'नया निवेश आईडी')}>{w.renewed}</Row>}
                 <ol className="timeline">
                   {w.timeline.map((step, k) => (
                     <li key={k} className={step.status === 'Failed' ? 'failed' : ''}>
@@ -355,7 +650,7 @@ function Withdrawals() {
                   .map((e) => (
                     <button key={e.id} className="textLink" onClick={() => open('receipt', e)}>
                       {e.type === 'Renewal'
-                        ? t('Renewal receipt', 'नवीनीकरण रसीद')
+                        ? t('Renewal receipt', 'दोबारा निवेश की रसीद')
                         : t('View receipt', 'रसीद देखें')}
                       <ArrowRight size={16} />
                     </button>
@@ -387,7 +682,7 @@ function Withdrawals() {
         <Info size={18} />
         {t(
           'Estimated processing time is 2–7 days. The choice of calendar or working days is still under review.',
-          'अनुमानित समय 2–7 दिन है। कैलेंडर दिन या कार्यदिवस का निर्णय बाकी है।',
+          'पैसे वापस आने में लगभग 2–7 दिन लगते हैं। यह दिन सामान्य दिन होंगे या बैंक के काम के दिन, इस पर फ़ैसला बाकी है।',
         )}
       </div>
     </>
@@ -397,9 +692,9 @@ function Illustration() {
   const { t } = useUI()
   const [result, show] = useState(null)
   const fields = [
-    ['capital', t('Total principal', 'कुल मूलधन'), 0],
-    ['deployed', t('Capital deployed', 'कारोबार में लगी राशि'), 0],
-    ['expenses', t('Operating costs', 'संचालन खर्च'), 0],
+    ['capital', t('Total principal', 'कुल जमा रकम'), 0],
+    ['deployed', t('Capital deployed', 'व्यापार में लगा पैसा'), 0],
+    ['expenses', t('Operating costs', 'दुकान का खर्च'), 0],
     ['losses', t('Losses', 'नुकसान'), 0],
   ]
   return (
@@ -421,7 +716,7 @@ function Illustration() {
         }
       }}
     >
-      <h2>{t('One-year profit and loss example', 'एक साल का लाभ और हानि उदाहरण')}</h2>
+      <h2>{t('One-year profit and loss example', '1 साल के फ़ायदे और नुकसान का उदाहरण')}</h2>
       <div className="stats">
         {fields.map(([key, label, initial]) => (
           <label key={key}>
@@ -430,21 +725,21 @@ function Illustration() {
           </label>
         ))}
       </div>
-      <button className="btn primary">{t('Calculate example', 'उदाहरण देखें')}</button>
+      <button className="btn primary">{t('Calculate example', 'हिसाब देखें')}</button>
       {result === false && (
         <p className="error">
           {t(
             'Check amounts. Deployed capital cannot exceed total principal.',
-            'राशि जाँचें। कारोबार में लगी राशि मूलधन से अधिक नहीं हो सकती।',
+            'रकम जाँचें। व्यापार में लगा पैसा कुल जमा रकम से ज़्यादा नहीं हो सकता।',
           )}
         </p>
       )}
       {result && (
         <div>
-          <Row label={t('Borrower interest at 18%', 'ग्राहक ब्याज 18%')}>{money(result.income, true)}</Row>
-          <Row label={t('Investor interest at 12%', 'निवेशक ब्याज 12%')}>{money(result.liability, true)}</Row>
-          <Row label={t('Gross margin', 'सकल मार्जिन')}>{money(result.gross, true)}</Row>
-          <Row label={t('Estimated result before tax', 'कर से पहले अनुमानित परिणाम')}>
+          <Row label={t('Borrower interest at 18%', 'ग्राहक से मिला ब्याज (18%)')}>{money(result.income, true)}</Row>
+          <Row label={t('Investor interest at 12%', 'निवेशक को देना ब्याज (12%)')}>{money(result.liability, true)}</Row>
+          <Row label={t('Gross margin', 'कमाई का अंतर (मार्जिन)')}>{money(result.gross, true)}</Row>
+          <Row label={t('Estimated result before tax', 'टैक्स से पहले अनुमानित बचत')}>
             {money(result.net, true)}
           </Row>
         </div>
@@ -456,12 +751,12 @@ function Reports() {
   const { d, t, hi, tr } = useUI()
   const [report, choose] = useState('items')
   const sources = {
-    items: t('Investments & maturities', 'निवेश और परिपक्वता'),
-    requests: t('Withdrawals & renewals', 'निकासी और नवीनीकरण'),
-    payments: t('Payment decisions', 'भुगतान के निर्णय'),
+    items: t('Investments & maturities', 'निवेश और समय पूरा होने का हिसाब'),
+    requests: t('Withdrawals & renewals', 'निकासी और दोबारा निवेश'),
+    payments: t('Payment decisions', 'पेमेंट के फ़ैसले'),
     events: t('Transactions', 'लेनदेन'),
-    reserves: t('Reserve history', 'रिज़र्व इतिहास'),
-    audit: t('Audit log', 'ऑडिट लॉग'),
+    reserves: t('Reserve history', 'कैश रिज़र्व का रिकॉर्ड'),
+    audit: t('Audit log', 'ऑडिट रिकॉर्ड'),
   }
   const rows = d[report]
   const download = () => {
@@ -484,6 +779,21 @@ function Reports() {
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 500)
   }
+  const downloadCsv = () => {
+    if (!rows.length) return
+    const safeCell = (val) => {
+      const raw = val == null ? '' : typeof val === 'object' ? JSON.stringify(val) : String(val)
+      const guarded = /^[=+\-@\t\r]/.test(raw) ? "'" + raw : raw
+      return '"' + guarded.replaceAll('"', '""') + '"'
+    }
+    const keys = [...new Set(rows.flatMap((r) => Object.keys(r).filter((k) => k !== 'senderUpi')))]
+    const csv = [keys.join(','), ...rows.map((r) => keys.map((k) => safeCell(r[k])).join(','))].join('\r\n')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }))
+    a.download = report + '.csv'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 500)
+  }
   return (
     <>
       <details>
@@ -499,97 +809,187 @@ function Reports() {
             </option>
           ))}
         </select>
-        <button className="btn" disabled={!rows.length} onClick={download}>
-          <Download size={16} />
-          JSON · {rows.length}
-        </button>
+        <div className="actions">
+          <button className="btn" disabled={!rows.length} onClick={download}>
+            <Download size={16} />
+            JSON · {rows.length}
+          </button>
+          <button className="btn" disabled={!rows.length} onClick={downloadCsv}>
+            <Download size={16} />
+            CSV / Excel · {rows.length}
+          </button>
+        </div>
         {!rows.length && <Empty />}
-        <div>
-          {rows.map((r, n) => (
-            <Row label={date(r.date, hi) + ' · ' + (r.id || n + 1)} key={n}>
-              {report === 'audit'
-                ? [tr(r.actor), tr(r.type), r.subject, tr(r.state)].join(' ')
-                : [
-                    r.owner,
-                    tr(r.status || r.type),
-                    r.request,
-                    r.ref,
-                    r.maturity && date(r.maturity, hi),
-                    money(r.amount ?? r.total, true),
-                  ].join(' ')}
-            </Row>
-          ))}
+        <div className="reportList">
+          {rows.map((r, n) => {
+            const rawState = report === 'audit' ? r.state : r.status || r.type
+            const tagState = report === 'audit' && rawState && !/^[A-Za-z ]+$/.test(rawState) ? '' : rawState
+            const detail =
+              report === 'audit'
+                ? [tr(r.actor), tr(r.type), r.subject, !tagState && rawState].filter(Boolean).join(' · ')
+                : [r.owner, r.request, r.ref, r.maturity && date(r.maturity, hi)].filter(Boolean).join(' · ')
+            return (
+              <div className="reportRow" key={n}>
+                <div>
+                  <b>{r.id || '#' + (n + 1)}</b>
+                  <small>{date(r.date, hi)}</small>
+                </div>
+                <div className="muted">{detail || '—'}</div>
+                {tagState ? <Tag value={tagState} /> : <span />}
+                <strong>{report === 'audit' ? '—' : money(r.amount ?? r.total, true)}</strong>
+              </div>
+            )
+          })}
         </div>
       </section>
       <p className="notice">
         {t(
           'Illustration only. At full deployment and recovery for one year, 18% borrower interest less 12% investor interest leaves 6 percentage points before expenses, taxes and losses. Actual profit data is unavailable.',
-          'केवल उदाहरण। पूरे वर्ष पूरी राशि लगने और वसूली पर 18% ग्राहक ब्याज में से 12% निवेशक ब्याज घटाकर 6 प्रतिशत अंक बचते हैं। खर्च, कर और हानि अलग हैं। वास्तविक लाभ का डेटा उपलब्ध नहीं है।',
+          'यह सिर्फ़ एक उदाहरण है। साल भर पूरा पैसा व्यापार में लगने और पूरी वसूली होने पर 18% ग्राहक ब्याज में से 12% निवेशक ब्याज देकर 6% बचता है। खर्च, टैक्स और नुकसान अलग हैं।',
         )}
       </p>
     </>
   )
 }
 export function Support({ policy }) {
-  const { t, community } = useUI()
+  const { d, t, community } = useUI()
+  const keyRules = [
+    [
+      t('Minimum investment', 'कम से कम निवेश'),
+      '₹2,000',
+      t('Up to the remaining round limit. Multiple entries allowed.', 'राउंड में बची रकम तक कितना भी। एक से ज़्यादा निवेश भी कर सकते हैं।'),
+    ],
+    [
+      t('Interest structure', 'ब्याज के नियम'),
+      t('12% / 7% / 0%', '12% · 7% · 0%'),
+      t('12% at 12 months · 7% early after 1 month · 0% under 1 month.', '12 महीने पर 12% · 1–12 महीने में निकालने पर 7% · 1 महीने से पहले 0%।'),
+    ],
+    [
+      t('Payouts & charges', 'निकासी और चार्ज'),
+      t('₹0 Fee · 2–7 days', '₹0 फ़ीस · 2–7 दिन'),
+      t('Manual bank statement check. No platform fees or hidden charges.', 'बैंक स्टेटमेंट से जाँच के बाद सीधा भुगतान। कोई अलग चार्ज नहीं है।'),
+    ],
+  ]
+  const steps = [
+    [
+      t('Complete profile & bank', 'प्रोफ़ाइल और बैंक भरें'),
+      t('Save your legal name, mobile, age (18+), state and UPI/bank once.', 'अपना सही नाम, मोबाइल, उम्र (18+), राज्य और UPI/बैंक एक बार सेव करें।'),
+    ],
+    [
+      t('Reserve & transfer', 'रकम तय करें और भेजें'),
+      t('Pick an open round, enter amount (₹2,000+) and pay via the shown UPI QR or bank.', 'खुला राउंड चुनें, रकम डालें और स्क्रीन पर दिख रहे Sunaar Khata QR या बैंक में भेजें।'),
+    ],
+    [
+      t('Admin confirmation', 'एडमिन द्वारा जाँच'),
+      t('Interest begins from the date the admin confirms your credit in the bank.', 'एडमिन द्वारा बैंक में पैसा कन्फ़र्म होते ही आपका ब्याज शुरू हो जाता है।'),
+    ],
+    [
+      t('Withdraw or renew', 'निकासी या दोबारा निवेश'),
+      t('Request full withdrawal of an entry anytime, or renew after 12 months.', 'ज़रूरत पर कभी भी पूरा पैसा निकालें, या 12 महीने पूरे होने पर दोबारा निवेश करें।'),
+    ],
+  ]
+  const risks = [
+    [
+      t('Full withdrawal & interest freeze', 'निकासी और ब्याज रुकने का नियम'),
+      t(
+        'Only full withdrawal of an individual investment is supported (no partial withdrawal). Interest freezes on the day you request withdrawal.',
+        'एक निवेश की पूरी रकम एक साथ निकलती है (आधा नहीं)। निकासी की रिक्वेस्ट भेजते ही उसी दिन से ब्याज जुड़ना बंद हो जाता है।',
+      ),
+    ],
+    [
+      t('Payment safety rules', 'पेमेंट सुरक्षा नियम'),
+      t(
+        'Pay only to the verified business UPI/bank shown inside your reservation. Never share OTPs, passwords, or private bank info in WhatsApp groups.',
+        'पैसे केवल अपनी रिक्वेस्ट में दिख रहे वेरिफ़ाइड खाते/QR में ही भेजें। किसी को OTP, पासवर्ड या WhatsApp ग्रुप में निजी बैंक विवरण कभी न दें।',
+      ),
+    ],
+  ]
   const faqs = [
     [
-      t('How is capital used?', 'राशि कहाँ लगती है?'),
+      t('How is capital used?', 'निवेश के पैसे कहाँ लगते हैं?'),
       t(
         'Capital is used for loans against gold and silver jewellery. Only transfer to the business account shown in your reservation. Check the account holder name first.',
-        'पूंजी का इस्तेमाल सोने और चाँदी के गहने गिरवी रखकर ऋण देने में होता है। अपनी रिक्वेस्ट में दिख रहे खाते का नाम जाँच कर ही पैसे भेजें।',
+        'यह पैसा सोने और चाँदी के गहने गिरवी रखकर लोगों को कर्ज़ देने में इस्तेमाल होता है। पैसे हमेशा अपनी रिक्वेस्ट में दिख रहे खाते में ही भेजें और पहले खाते का नाम मिला लें।',
       ),
     ],
     [
-      t('Funding & interest', 'फ़ंडिंग और ब्याज'),
-      t(
-        'Minimum ₹2,000 per investment, up to the remaining round limit. Multiple investments are allowed. Simple interest is 12% annually for 12 months, payable at maturity or eligible settlement. No monthly payouts.',
-        'न्यूनतम ₹2,000 और अधिकतम राउंड की शेष सीमा है। कई निवेश संभव हैं। 12 महीने पर 12% वार्षिक साधारण ब्याज है। भुगतान परिपक्वता या पात्र निपटान पर होगा, हर महीने नहीं।',
-      ),
-    ],
-    [
-      t('Withdrawal & settlement', 'निकासी और निपटान'),
-      t(
-        'Request a full withdrawal anytime for one investment. Before one month the rate is 0%, then 7% annually until maturity. Shop-initiated early settlement pays 12% annually for elapsed time from one month onward. Earlier shop settlements await a decision. Interest stops at request. Processing is proposed at 2–7 days.',
-        'एक निवेश की पूरी निकासी कभी भी माँग सकते हैं। एक महीने से पहले 0%, उसके बाद परिपक्वता से पहले 7% वार्षिक। एक महीने के बाद दुकान द्वारा जल्दी निपटान पर वास्तविक अवधि के लिए 12% वार्षिक। इससे पहले का नियम लंबित है। अनुरोध पर ब्याज रुकता है। प्रक्रिया 2–7 दिन प्रस्तावित है।',
-      ),
-    ],
-    [
-      t('How are estimates calculated?', 'अनुमान कैसे बनते हैं?'),
+      t('How are estimates calculated?', 'ब्याज का हिसाब कैसे होता है?'),
       t(
         'Interest starts on admin confirmation. Early settlement uses elapsed days divided by 365 and rounds to the nearest paisa. The one-month cutoff uses the calendar anniversary or month end.',
-        'एडमिन की पुष्टि से ब्याज शुरू होता है। जल्दी निकासी में बीते दिन ÷ 365 और निकटतम पैसे तक गणना होती है। अगले महीने की वही तारीख या आखिरी दिन एक महीना माना है।',
+        'एडमिन द्वारा पेमेंट कन्फ़र्म होते ही ब्याज शुरू होता है। समय से पहले निकालने पर जितने दिन पैसा रहा (दिन ÷ 365) के हिसाब से ब्याज बनता है। 1 महीने की गिनती अगले महीने की उसी तारीख से होती है।',
       ),
     ],
     [
-      t('Renewals, methods & fees', 'नवीनीकरण, माध्यम और शुल्क'),
+      t('Renewals & payment methods', 'दोबारा निवेश और पेमेंट के तरीके'),
       t(
-        'At maturity withdraw in full, renew principal or renew principal plus interest. Renewal needs consent and an open round with capacity. Transfers use UPI or bank transfer. The admin checks statements and handles payouts manually to the verified payer.',
-        'अवधि पूरी होने पर पूरी निकासी, मूलधन या ब्याज सहित नवीनीकरण चुनें। सहमति और राउंड में जगह आवश्यक है। भुगतान UPI या बैंक से होता है। एडमिन स्टेटमेंट जाँचते हैं और मूल भुगतान करने वाले का खाता जाँच कर पैसे भेजते हैं।',
+        'At maturity withdraw in full, renew principal or renew principal plus interest. Renewal needs consent and an open round with capacity. Transfers use UPI or bank transfer and are checked manually.',
+        '12 महीने पूरे होने पर आप पूरा पैसा निकाल सकते हैं, सिर्फ़ जमा राशि दोबारा लगा सकते हैं, या ब्याज सहित पूरा पैसा दोबारा लगा सकते हैं (बशर्ते नया राउंड खुला हो)। पैसे UPI या बैंक से लिए-दिए जाते हैं।',
       ),
     ],
     [
-      t('Privacy & nominee', 'गोपनीयता और नॉमिनी'),
+      t('Privacy & nominee claims', 'प्राइवेसी और नॉमिनी नियम'),
       t(
-        'Firebase manages sign-in. Profiles, nominee details and transactions are stored on Cloudflare and visible to the account holder and authorised admin. Never post private information in the WhatsApp group. Nominee claims would require document and succession review.',
-        'लॉगिन Firebase से होता है। प्रोफ़ाइल, नॉमिनी और लेनदेन Cloudflare पर रखे जाते हैं और खाताधारक व एडमिन को दिखते हैं। WhatsApp समूह में निजी जानकारी न दें। नॉमिनी के दावे पर दस्तावेज़ और उत्तराधिकार सत्यापन आवश्यक होगा।',
+        'Firebase manages sign-in. Profiles, KYC, bank details, nominee details and transactions are stored securely on Cloudflare and visible only to the account holder and authorised admin. Nominee claims require document and succession verification.',
+        'आपकी प्रोफ़ाइल, KYC, बैंक जानकारी और नॉमिनी का रिकॉर्ड पूरी तरह सुरक्षित रहता है और सिर्फ़ आपको व एडमिन को दिखता है। नॉमिनी को पैसे मिलने के लिए ज़रूरी कागज़ात की जाँच होगी।',
       ),
     ],
   ]
   return (
     <>
-      <p className="notice">
-        {t(
-          'Returns are not guaranteed. Defaults, metal price changes, delayed recovery, fraud, data risks, expenses and simultaneous withdrawals can cause payment delays or loss of principal.',
-          'ब्याज की गारंटी नहीं है। ऋण चूक, धातु की कीमत, वसूली में देरी, धोखाधड़ी, डेटा जोखिम, खर्च और एक साथ निकासी से भुगतान में देरी या मूलधन का नुकसान हो सकता है।',
-        )}
-      </p>
+      <div className="between sectionTitle">
+        <div>
+          <h1>{policy ? t('Terms & risk disclosures', 'शर्तें और जोखिम') : t('Help, rules & FAQs', 'मदद, नियम और सवाल-जवाब')}</h1>
+          <p>
+            {t(
+              'Understand how Sunaar Khata works, interest rules, withdrawal conditions and risks in plain language.',
+              'आसान भाषा में समझें कि Sunaar Khata कैसे काम करता है, ब्याज कैसे मिलता है और इसके जोखिम क्या हैं।',
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div className="policySummaryGrid">
+        {keyRules.map(([label, value, desc]) => (
+          <section key={label} className="card stack policyStatCard">
+            <small>{label}</small>
+            <strong>{value}</strong>
+            <p>{desc}</p>
+          </section>
+        ))}
+      </div>
+
+      <section className="card stack">
+        <h2>{t('How Sunaar Khata works (4 simple steps)', 'ऐप कैसे काम करता है? (4 आसान कदम)')}</h2>
+        <div className="policySteps">
+          {steps.map(([title, body], idx) => (
+            <div key={title} className="policyStep">
+              <span className="ruleIndex">0{idx + 1}</span>
+              <div>
+                <strong>{title}</strong>
+                <p>{body}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="card stack riskSectionCard">
+        <div className="riskHeading">
+          <ShieldAlert size={20} />
+          <h2>{t('Important terms & safety rules · SK-1', 'ज़रूरी शर्तें और सुरक्षा नियम · SK-1')}</h2>
+        </div>
+        <div className="riskGrid">
+          {risks.map(([title, body]) => (
+            <div key={title} className="riskItem">
+              <strong>{title}</strong>
+              <p>{body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <section className="card">
-        <h2>
-          {policy
-            ? t('Terms & privacy · SK-1', 'शर्तें और गोपनीयता · SK-1')
-            : t('Frequently asked questions', 'सामान्य सवाल')}
-        </h2>
+        <h2>{t('Frequently asked questions', 'अक्सर पूछे जाने वाले सवाल')}</h2>
         {faqs.map(([q, a], i) => (
           <details key={q} open={policy || i === 0}>
             <summary>{q}</summary>
@@ -598,16 +998,56 @@ export function Support({ policy }) {
         ))}
       </section>
       <section className="card stack">
-        <h2>Sunaar Khata – Growth Community</h2>
+        <h2>{t('Official support & contact', 'आधिकारिक सहायता और संपर्क')}</h2>
+        <div className="compact">
+          <Row label={t('Business name', 'व्यवसाय का नाम')}>
+            {d?.support?.name || d?.businessAccount?.name || 'Sunaar Khata Jewellers'}
+          </Row>
+          <Row label={t('Support mobile', 'सपोर्ट मोबाइल')}>
+            {d?.support?.phone ? (
+              <span className="actions">
+                <a className="textLink" href={'tel:+91' + d.support.phone}>
+                  +91 {d.support.phone}
+                </a>
+                <a
+                  className="textLink"
+                  href={'https://wa.me/91' + d.support.phone}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  WhatsApp <ArrowUpRight size={14} />
+                </a>
+              </span>
+            ) : (
+              '—'
+            )}
+          </Row>
+          <Row label={t('Support email', 'सपोर्ट ईमेल')}>
+            {d?.support?.email ? (
+              <a className="textLink" href={'mailto:' + d.support.email}>
+                {d.support.email}
+              </a>
+            ) : (
+              '—'
+            )}
+          </Row>
+          <Row label={t('Support hours', 'सहायता समय')}>
+            {d?.support?.hours || t('Mon–Sat · 10:00 AM – 7:00 PM IST', 'सोम–शनि · सुबह 10:00 – शाम 7:00 बजे')}
+          </Row>
+          {d?.support?.address && <Row label={t('Shop address', 'दुकान का पता')}>{d.support.address}</Row>}
+          <Row label={t('Account storage', 'खाता और डेटा')}>
+            {t('Verified portal records only · Never share OTP or passwords', 'केवल ऐप का वेरिफ़ाइड रिकॉर्ड · OTP या पासवर्ड कभी साझा न करें')}
+          </Row>
+        </div>
         <p>
           {t(
-            'Public updates only. Keep personal, bank and investment details private.',
-            'केवल सामान्य सूचनाएँ। निजी, बैंक और निवेश जानकारी साझा न करें।',
+            'Public updates only in the community group. Keep personal, bank and investment details private.',
+            'कम्युनिटी ग्रुप में केवल सामान्य सूचनाएँ रहेंगी। निजी, बैंक और निवेश जानकारी साझा न करें।',
           )}
         </p>
         {community && (
           <a className="btn" href={community} target="_blank" rel="noreferrer">
-            WhatsApp <ArrowUpRight size={16} />
+            WhatsApp Community <ArrowUpRight size={16} />
           </a>
         )}
       </section>
@@ -716,13 +1156,15 @@ export default function Pages({ page }) {
     case 'calculator':
       return <Calculator />
     case 'profile':
-      return <Profile key={JSON.stringify([d.profile.name, d.profile.nominee])} />
+      return <Profile key={JSON.stringify(d.profile)} />
     case 'admin':
       return <Admin />
     case 'reports':
       return <Reports />
     case 'users':
       return <Investors />
+    case 'account':
+      return <BusinessAccount />
     case 'payments':
       return <Payments />
     default:

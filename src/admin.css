@@ -1,17 +1,20 @@
 .access .btn.google {
-  background: #f7f7f7;
-  color: #222;
-  border-color: #fff;
+  background: #ffffff;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 1px 3px rgba(28, 22, 12, 0.06);
 }
 .access .btn.google:hover:not(:disabled) {
-  background: #eee;
-  color: #161616;
+  background: var(--panel-soft);
+  border-color: var(--gold-border);
+  color: var(--ink);
 }
 .or {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--muted);
 }
 .or:before,
@@ -27,16 +30,19 @@
   gap: var(--gap);
 }
 .metrics .card {
-  padding: 19px 20px;
-  background: linear-gradient(150deg, #1c1d20, #141517);
+  padding: 20px 22px;
+  background: linear-gradient(155deg, #ffffff, #fcf9f2);
 }
 .metrics .card:hover {
-  border-color: #78623d;
+  border-color: var(--gold-border);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-2px);
 }
 .metrics .card > span {
-  color: #b9bac0;
+  color: var(--muted);
   display: block;
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 600;
   margin: 15px 0 5px;
 }
 .metrics .card > b {
@@ -44,20 +50,24 @@
   font-size: clamp(20px, 1.7vw, 28px);
   letter-spacing: -0.6px;
   overflow-wrap: anywhere;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 .metrics .between {
   color: var(--muted);
 }
 .metricIcon {
-  background: #342b1d;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
   padding: 9px;
   display: flex;
-  border-radius: 11px;
+  border-radius: 12px;
   color: var(--gold);
 }
 .metrics .card:nth-child(4) .metricIcon {
   color: var(--green);
-  background: #16342c;
+  background: var(--green-bg);
+  border-color: var(--green-border);
 }
 .tasklist {
   padding-bottom: 12px;
@@ -66,7 +76,7 @@
   margin-bottom: 10px;
 }
 .tasklist .txn {
-  padding: 15px 0;
+  padding: 15px 6px;
 }
 .tasklist .txn > svg {
   color: var(--muted);
@@ -76,13 +86,14 @@
   gap: 12px;
 }
 .adminTools .btn {
-  min-height: 38px;
-  padding: 8px 13px;
+  min-height: 39px;
+  padding: 8px 14px;
 }
 .adminTools select {
   margin: 0;
   width: auto;
   max-width: 100%;
+  background-color: #ffffff;
 }
 .searchBox {
   position: relative;
@@ -92,12 +103,13 @@
 .searchBox svg {
   position: absolute;
   left: 15px;
-  top: 14px;
+  top: 15px;
   color: var(--muted);
 }
 .searchBox input {
-  padding-left: 42px;
+  padding-left: 43px;
   margin: 0;
+  background: #ffffff;
 }
 .personRow {
   display: grid;
@@ -112,7 +124,7 @@
   border: 0;
 }
 .personRow .btn {
-  padding: 9px 12px;
+  padding: 9px 13px;
 }
 @media (max-width: 1120px) {
   .metrics .card {
@@ -140,7 +152,7 @@
     font-size: 11px;
   }
   .tasklist .txn {
-    padding: 12px 0;
+    padding: 12px 6px;
   }
   .adminTools .actions {
     gap: 7px;
@@ -153,5 +165,100 @@
   }
   .personRow > div:first-child {
     grid-column: 1/-1;
+  }
+}
+.businessGrid {
+  display: grid;
+  grid-template-columns: 1.25fr 0.9fr;
+  gap: var(--gap);
+  align-items: start;
+}
+.businessPreview .blankState {
+  padding: 20px;
+  background: var(--panel-soft);
+  border: 1px dashed var(--gold-border);
+  border-radius: 14px;
+}
+.investorList {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+}
+.investorCard {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--panel-soft);
+  display: grid;
+  gap: 16px;
+}
+.investorCard:hover {
+  border-color: var(--gold-border);
+}
+.investorHead {
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.investorIdentity b {
+  font-size: 16px;
+}
+.investorIdentity small {
+  margin-top: 4px;
+}
+.investorSummary {
+  display: flex;
+  gap: 24px;
+  margin-left: auto;
+  padding-right: 10px;
+}
+.investorSummary small {
+  margin-top: 0;
+  font-size: 12px;
+}
+.investorSummary b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.investorDetailsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.investorDetailBox {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 15px;
+}
+.detailHeading {
+  display: block;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+.investorDetailBox .row {
+  padding: 7px 0;
+  font-size: 13px;
+}
+@media (max-width: 1120px) {
+  .businessGrid {
+    grid-template-columns: 1fr;
+  }
+  .investorDetailsGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .investorDetailsGrid {
+    grid-template-columns: 1fr;
+  }
+  .investorSummary {
+    margin-left: 0;
+  }
+  .investorCard {
+    padding: 15px;
   }
 }

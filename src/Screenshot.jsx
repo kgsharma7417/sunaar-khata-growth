@@ -5,8 +5,8 @@ import { api } from './services'
 
 const jpeg = 'data:image/jpeg;base64,'
 async function prepare(file) {
-  if (file.size > 10 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
-    throw Error()
+  const allowedType = !file.type || ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+  if (file.size > 10 * 1024 * 1024 || !allowedType) throw Error()
   const bitmap = await createImageBitmap(file)
   try {
     const { width, height } = bitmap
@@ -19,6 +19,9 @@ async function prepare(file) {
       [1500, 0.75],
       [1200, 0.68],
       [1000, 0.62],
+      [850, 0.54],
+      [700, 0.46],
+      [560, 0.38],
     ]) {
       const scale = Math.min(1, max / Math.max(width, height))
       canvas.width = Math.round(width * scale)

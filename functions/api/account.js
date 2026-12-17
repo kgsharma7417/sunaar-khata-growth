@@ -25,6 +25,8 @@ const inputErrors = new Set([
   'statement',
   'destination',
   'consent',
+  'dob',
+  'payout',
 ])
 
 export async function onRequest({ request, env }) {

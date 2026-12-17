@@ -3,8 +3,54 @@ export const MIN = 200000
 export const YEAR = 12
 export const EARLY = 7
 const DAY = 86400000
+export const STATES = [
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chhattisgarh',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+  'Andaman and Nicobar Islands',
+  'Chandigarh',
+  'Dadra and Nagar Haveli and Daman and Diu',
+  'Delhi',
+  'Jammu and Kashmir',
+  'Ladakh',
+  'Lakshadweep',
+  'Puducherry',
+]
 export const days = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / DAY)
 export const iso = (d) => new Date(d).toISOString().slice(0, 10)
+export function ageFromDob(dob, today) {
+  if (!dob || !today) return null
+  const [y1, m1, d1] = dob.split('-').map(Number)
+  const [y2, m2, d2] = today.split('-').map(Number)
+  let age = y2 - y1
+  if (m2 < m1 || (m2 === m1 && d2 < d1)) age--
+  return age
+}
 export function month(date, offset) {
   const d = new Date(date)
   const n = d.getUTCDate()

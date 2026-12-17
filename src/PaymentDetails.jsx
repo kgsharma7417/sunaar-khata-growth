@@ -1,3 +1,6 @@
+import { useState, useMemo } from 'react'
+import { Copy, Check, QrCode, ExternalLink } from 'lucide-react'
+import QRCode from 'qrcode'
 import { Screenshot } from './Screenshot'
 import { Row, money, useUI } from './ui'
 
@@ -7,16 +10,116 @@ const sourceLabels = {
   Cash: ['Received by', 'कैश किसे दिया'],
 }
 
-export function Payee({ recipient: r }) {
+export function CopyValue({ value }) {
+  const { t } = useUI()
+  const [copied, setCopied] = useState(false)
+  return (
+    <span className="copyRow">
+      <span>{value}</span>
+      <button
+        type="button"
+        className="copyBtn"
+        onClick={() => {
+          navigator.clipboard?.writeText(value).catch(() => {})
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1800)
+        }}
+        aria-label={t('Copy', 'कॉपी करें')}
+      >
+        {copied ? <Check size={13} /> : <Copy size={13} />}
+        {copied ? t('Copied', 'कॉपी हुआ') : t('Copy', 'कॉपी')}
+      </button>
+    </span>
+  )
+}
+
+export function UpiQrCode({ upi, name, amount, refId }) {
+  const { t } = useUI()
+  const validUpi = upi && /^[a-z0-9._-]{2,100}@[a-z0-9]{2,64}$/i.test(upi.trim())
+  const upiUri = useMemo(() => {
+    if (!validUpi) return ''
+    const parts = [
+      `pa=${encodeURIComponent(upi.trim())}`,
+      `pn=${encodeURIComponent((name || 'Sunaar Khata').trim())}`,
+      amount ? `am=${(amount / 100).toFixed(2)}` : '',
+      'cu=INR',
+      refId ? `tn=${encodeURIComponent(refId)}` : '',
+    ].filter(Boolean)
+    return 'upi://pay?' + parts.join('&')
+  }, [validUpi, upi, name, amount, refId])
+
+  const cells = useMemo(() => {
+    if (!upiUri) return null
+    try {
+      const qr = QRCode.create(upiUri, { errorCorrectionLevel: 'M' })
+      const size = qr.modules.size
+      const rects = []
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          if (qr.modules.get(x, y)) rects.push(<rect key={x + ',' + y} x={x} y={y} width={1} height={1} />)
+        }
+      }
+      return { size, rects }
+    } catch {
+      return null
+    }
+  }, [upiUri])
+
+  if (!cells) return null
+  return (
+    <div className="upiScannerCard">
+      <div className="upiQrBox">
+        <svg
+          viewBox={`-2 -2 ${cells.size + 4} ${cells.size + 4}`}
+          role="img"
+          aria-label={t('UPI QR scanner for ' + upi, upi + ' के लिए UPI QR स्कैनर')}
+          shapeRendering="crispEdges"
+        >
+          <rect x="-2" y="-2" width={cells.size + 4} height={cells.size + 4} fill="#ffffff" />
+          <g fill="#171512">{cells.rects}</g>
+        </svg>
+      </div>
+      <div className="upiScannerInfo">
+        <div className="upiScannerBadge">
+          <QrCode size={14} />
+          {t('Scan & Pay', 'स्कैन करें और पैसे भेजें')}
+        </div>
+        {!!amount && <strong>{money(amount, true)}</strong>}
+        <small>
+          {t(
+            'Scan with GPay, PhonePe, Paytm or BHIM. Verify payee name before sending.',
+            'GPay, PhonePe, Paytm या BHIM से स्कैन करें। पैसे भेजने से पहले नाम ज़रूर मिलाएँ।',
+          )}
+        </small>
+        <a className="btn outline upiOpenLink" href={upiUri}>
+          {t('Open UPI app', 'सीधे UPI ऐप खोलें')}
+          <ExternalLink size={14} />
+        </a>
+      </div>
+    </div>
+  )
+}
+
+export function Payee({ recipient: r, amount, refId, showQr = false }) {
   const { t } = useUI()
   return (
     <div className="compact transferDetails">
+      {showQr && r.upi && <UpiQrCode upi={r.upi} name={r.name} amount={amount} refId={refId} />}
       <Row label={t('Payee', 'जिसे पैसे भेजने हैं')}>{r.name}</Row>
-      {r.upi && <Row label="UPI ID">{r.upi}</Row>}
+      {r.upi && (
+        <Row label="UPI ID">
+          <CopyValue value={r.upi} />
+        </Row>
+      )}
+      {r.bankName && <Row label={t('Bank', 'बैंक')}>{r.bankName}</Row>}
       {r.account && (
         <>
-          <Row label={t('Account number', 'खाता नंबर')}>{r.account}</Row>
-          <Row label="IFSC">{r.ifsc}</Row>
+          <Row label={t('Account number', 'खाता नंबर')}>
+            <CopyValue value={r.account} />
+          </Row>
+          <Row label="IFSC">
+            <CopyValue value={r.ifsc} />
+          </Row>
         </>
       )}
     </div>
@@ -97,7 +200,14 @@ export function PaymentDetails({ payment: p, summary = false, review = false, on
       {p.senderLast4 && <Row label={t('Sending account', 'भेजने वाला खाता')}>•••• {p.senderLast4}</Row>}
       {p.source && <Row label={t(...sourceLabels[p.method])}>{p.source}</Row>}
       {p.ref && <Row label={referenceLabel(p.method, t)}>{p.ref}</Row>}
-      {p.recipient && <Payee recipient={p.recipient} />}
+      {p.recipient && (
+        <Payee
+          recipient={p.recipient}
+          amount={p.amount}
+          refId={p.id}
+          showQr={!admin && p.status === 'Reserved' && p.method === 'UPI'}
+        />
+      )}
       <Row label={t('Round', 'राउंड')}>{p.round}</Row>
       <Row label={p.submittedAt ? t('Request sent', 'रिक्वेस्ट भेजी') : t('Reserved on', 'रकम चुनी')}>{sent}</Row>
 

@@ -51,6 +51,10 @@ export async function emailAccess(register, email, password, name) {
     await user.getIdToken(true)
   } else await sdk.signInWithEmailAndPassword(auth, email, password)
 }
+export async function resetPassword(email) {
+  await initAuth()
+  await sdk.sendPasswordResetEmail(auth, email)
+}
 export async function logout() {
   if (auth?.currentUser) await sdk.signOut(auth)
 }
@@ -60,7 +64,7 @@ export const artwork =
       encodeURIComponent(env.VITE_CLOUDINARY_CLOUD_NAME) +
       '/image/upload/f_auto,q_auto,w_1000/' +
       env.VITE_CLOUDINARY_PUBLIC_ID.split('/').map(encodeURIComponent).join('/')
-    : '/coins.png'
+    : '/coins-light.jpg'
 export async function api(data) {
   const headers = { 'Content-Type': 'application/json' }
   const user = auth?.currentUser

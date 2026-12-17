@@ -333,3 +333,94 @@ for (const kind of ['Principal', 'Total'])
       w.total,
     )
   })
+
+test('profile KYC (state, city, phone, 18+ DOB) and bank/UPI rules enforce validation and re-verification', () => {
+  const s = emptyLedger('2026-12-17')
+  s.live = true
+  s.users.push(
+    { id: 'SK-101', name: 'Aarav Sharma', email: 'a@example.test', nominee: null, verified: true },
+    { id: 'SK-102', name: 'Meera Shah', email: 'b@example.test', nominee: null, verified: true },
+  )
+  const act = (data, u = 'SK-101') => change(s, { revision: s.revision, ...data }, u)
+  assert.throws(() => act({ type: 'profile', name: 'Aarav Sharma', dob: '2010-01-01' }), /dob/)
+  assert.throws(() => act({ type: 'profile', name: 'Aarav Sharma', state: 'UnknownState' }))
+  assert.throws(() => act({ type: 'profile', name: 'Aarav Sharma', upi: 'bad-upi' }), /payout/)
+  assert.throws(
+    () =>
+      act({
+        type: 'profile',
+        name: 'Aarav Sharma',
+        account: '1234567890',
+        repeatAccount: '1234567891',
+        ifsc: 'SBIN0001234',
+      }),
+    /payout/,
+  )
+  assert.throws(
+    () =>
+      act({
+        type: 'profile',
+        name: 'Aarav Sharma',
+        account: '1234567890',
+        repeatAccount: '1234567890',
+        ifsc: 'INVALID',
+      }),
+    /payout/,
+  )
+  act({
+    type: 'profile',
+    name: 'Aarav Sharma',
+    state: 'Rajasthan',
+    city: 'Jaipur',
+    phone: '9876543210',
+    dob: '2000-05-15',
+    upi: 'Aarav@OKBank',
+    bankName: 'State Bank of India',
+    account: '123456789012',
+    repeatAccount: '123456789012',
+    ifsc: 'sbin0001234',
+  })
+  const mine = view(s, 'SK-101').profile
+  assert.equal(mine.verified, false)
+  assert.equal(mine.state, 'Rajasthan')
+  assert.equal(mine.city, 'Jaipur')
+  assert.equal(mine.phone, '9876543210')
+  assert.equal(mine.dob, '2000-05-15')
+  assert.equal(mine.upi, 'aarav@okbank')
+  assert.deepEqual(mine.bank, {
+    bankName: 'State Bank of India',
+    account: '123456789012',
+    ifsc: 'SBIN0001234',
+  })
+  const otherView = JSON.stringify(view(s, 'SK-102'))
+  assert.ok(!otherView.includes('123456789012'))
+  assert.ok(!otherView.includes('aarav@okbank'))
+  assert.ok(!otherView.includes('2000-05-15'))
+  change(s, { revision: s.revision, type: 'verify', user: 'SK-101', checked: 'yes' }, 'owner', true)
+  assert.equal(view(s, 'SK-101').profile.verified, true)
+  // Updating state alone keeps verification and saved bank details intact
+  act({
+    type: 'profile',
+    name: 'Aarav Sharma',
+    state: 'Maharashtra',
+    dob: '2000-05-15',
+    upi: 'aarav@okbank',
+    bankName: 'State Bank of India',
+    account: '123456789012',
+    ifsc: 'SBIN0001234',
+  })
+  assert.equal(view(s, 'SK-101').profile.verified, true)
+  assert.equal(view(s, 'SK-101').profile.state, 'Maharashtra')
+  // Changing bank details while a payment reservation is active is blocked
+  s.payments.push({ id: 'SK-PAY-001', owner: 'SK-101', status: 'Reserved' })
+  assert.throws(
+    () =>
+      act({
+        type: 'profile',
+        name: 'Aarav Sharma',
+        dob: '2000-05-15',
+        upi: 'new@okbank',
+      }),
+    /reserved/,
+  )
+})

@@ -22,8 +22,11 @@ import {
   ChevronRight,
   MessageCircle,
   FileText,
+  Landmark,
 } from 'lucide-react'
 import '@fontsource-variable/manrope'
+import '@fontsource-variable/playfair-display'
+import '@fontsource-variable/playfair-display/wght-italic.css'
 import './style.css'
 import { api, watchAuth, logout } from './services'
 import { UI, words } from './ui'
@@ -39,22 +42,23 @@ const investor = [
   ['dashboard', LayoutDashboard, 'Dashboard', 'डैशबोर्ड'],
   ['investments', Wallet, 'My Investments', 'मेरे निवेश'],
   ['rounds', Layers, 'New investment', 'नया निवेश'],
-  ['withdrawals', ArrowDownToLine, 'Withdrawals', 'निकासी'],
+  ['withdrawals', ArrowDownToLine, 'Withdrawals', 'पैसे निकालें'],
   ['transactions', ArrowLeftRight, 'Transactions', 'लेनदेन'],
   ['calculator', Calculator, 'Calculator', 'कैलकुलेटर'],
   ['profile', UserRound, 'Profile & Nominee', 'प्रोफ़ाइल और नॉमिनी'],
-  ['support', CircleHelp, 'Help & Support', 'सहायता'],
-  ['policies', FileText, 'Policies & Risks', 'नीतियाँ और जोखिम'],
+  ['support', CircleHelp, 'Help & Support', 'मदद और सपोर्ट'],
+  ['policies', FileText, 'Policies & Risks', 'नियम और जोखिम'],
 ]
 const management = [
-  ['admin', LayoutDashboard, 'Admin overview', 'प्रशासक डैशबोर्ड'],
+  ['admin', LayoutDashboard, 'Admin overview', 'एडमिन डैशबोर्ड'],
   ['admin-rounds', Layers, 'Funding Rounds', 'फ़ंडिंग राउंड'],
-  ['admin-payments', ClipboardCheck, 'Payments', 'भुगतान'],
-  ['admin-withdrawals', ArrowDownToLine, 'Withdrawals', 'निकासी'],
-  ['admin-investments', Wallet, 'Investments', 'निवेश'],
-  ['admin-users', Users, 'Investors', 'निवेशक'],
+  ['admin-payments', ClipboardCheck, 'Payments', 'आए हुए पेमेंट'],
+  ['admin-withdrawals', ArrowDownToLine, 'Withdrawals', 'निकासी रिक्वेस्ट'],
+  ['admin-investments', Wallet, 'Investments', 'सभी निवेश'],
+  ['admin-users', Users, 'Investors', 'निवेशक लोग'],
+  ['admin-account', Landmark, 'Bank & UPI Setup', 'बैंक व UPI सेटअप'],
   ['admin-transactions', ArrowLeftRight, 'Transactions', 'लेनदेन'],
-  ['admin-reports', ChartNoAxesCombined, 'Reports & Audit', 'रिपोर्ट और ऑडिट'],
+  ['admin-reports', ChartNoAxesCombined, 'Reports & Audit', 'रिपोर्ट और हिसाब'],
 ]
 const community = import.meta.env.VITE_COMMUNITY_URL
 const errors = {
@@ -64,50 +68,52 @@ const errors = {
   ],
   image: [
     'Choose a clear JPG, PNG or WebP screenshot up to 10 MB.',
-    'साफ़ JPG, PNG या WebP स्क्रीनशॉट चुनें। फ़ाइल 10 MB तक हो।',
+    'साफ़ JPG, PNG या WebP स्क्रीनशॉट चुनें (10 MB तक)।',
   ],
   duplicateImage: [
     'This screenshot has already been submitted. Check your requests. Do not pay twice.',
-    'यह स्क्रीनशॉट पहले ही भेजा गया है। अपनी रिक्वेस्ट देखें। दोबारा पैसे न भेजें।',
+    'यह स्क्रीनशॉट पहले ही भेजा जा चुका है। अपनी रिक्वेस्ट देखें, दोबारा पैसे न भेजें।',
   ],
   destination: [
     'Check the payee name, UPI ID or bank account, repeated number and IFSC.',
-    'खाते का नाम, UPI ID या बैंक खाता नंबर, दोबारा भरा नंबर और IFSC जाँचें।',
+    'खाते का नाम, UPI ID या बैंक खाता नंबर, दोबारा भरा नंबर और IFSC सही से जाँचें।',
   ],
-  reviewRequired: ['Admin profile review is pending.', 'एडमिन की जाँच बाकी है।'],
-  reserved: ['Finish your existing payment request first.', 'पहले अपनी पिछली रिक्वेस्ट पूरी करें।'],
+  reviewRequired: ['Admin profile review is pending.', 'अभी एडमिन द्वारा आपकी प्रोफ़ाइल की जाँच बाकी है।'],
+  reserved: ['Finish your existing payment request first.', 'पहले अपनी चल रही पेमेंट रिक्वेस्ट पूरी करें।'],
   statement: [
     'Check the statement. The amount or UTR does not match.',
-    'बैंक स्टेटमेंट जाँचें। रकम या UTR मेल नहीं खाता।',
+    'बैंक स्टेटमेंट मिलाएँ। रकम या UTR नंबर मेल नहीं खा रहा।',
   ],
-  consent: ['Please confirm the details.', 'जानकारी की पुष्टि करें।'],
+  consent: ['Please confirm the details.', 'कृपया बॉक्स पर टिक करके पुष्टि करें।'],
   connection: [
     'Can’t reach the server. Check your connection and refresh before retrying.',
-    'सर्वर से संपर्क नहीं हुआ। कनेक्शन जाँचें और दोबारा कोशिश से पहले पेज रीफ़्रेश करें।',
+    'सर्वर से कनेक्शन नहीं हो पाया। इंटरनेट जाँचें और पेज रीफ़्रेश करें।',
   ],
   limit: [
     'Enter at least ₹2,000 and stay within the available limit.',
-    'कम से कम ₹2,000 भरें। राउंड में बची रकम से ज़्यादा न भरें।',
+    'कम से कम ₹2,000 भरें और राउंड में बची हुई रकम से ज़्यादा न डालें।',
   ],
   duplicate: [
     'This reference is already recorded. Check your requests before proceeding.',
-    'यह UTR पहले से दर्ज है। अपनी रिक्वेस्ट जाँचें। पैसे दोबारा न भेजें।',
+    'यह UTR नंबर पहले से दर्ज है। अपनी रिक्वेस्ट जाँच लें, दोबारा पैसे न भेजें।',
   ],
-  reference: ['Enter the bank reference with 8–35 letters and digits.', 'बैंक रेफ़रेंस के 8–35 अक्षर और अंक भरें।'],
+  reference: ['Enter the bank reference with 8–35 letters and digits.', 'बैंक रेफ़रेंस / UTR के 8 से 35 अक्षर व अंक भरें।'],
   stale: [
     'Records changed. Review the latest details before confirming again.',
-    'रिकॉर्ड बदल गए हैं। फिर से पुष्टि से पहले नई जानकारी जाँच लें।',
+    'रिकॉर्ड अपडेट हो गए हैं। नई जानकारी देखकर फिर से कन्फ़र्म करें।',
   ],
   reserve: [
     'Check the reserve and payouts in progress before transferring.',
-    'भुगतान से पहले रिज़र्व और चल रहे भुगतान जाँचें।',
+    'पैसे भेजने से पहले उपलब्ध कैश रिज़र्व और बाकी भुगतान जाँच लें।',
   ],
-  unavailable: ['This round is unavailable.', 'यह राउंड उपलब्ध नहीं है।'],
-  undecided: ['This rule is still under review.', 'इस नियम पर निर्णय बाकी है।'],
-  denied: ['Admin access required.', 'प्रशासक की अनुमति आवश्यक है।'],
-  mobile: ['Enter a valid 10-digit mobile number.', '10 अंकों का सही मोबाइल नंबर भरें।'],
-  amount: ['Enter a positive amount with up to two decimals.', 'दो दशमलव तक सही राशि भरें।'],
-  payer: ['Enter a name using letters, not just numbers.', 'नाम में अक्षर भी लिखें। सिर्फ़ नंबर न डालें।'],
+  unavailable: ['This round is unavailable.', 'यह राउंड अभी उपलब्ध नहीं है।'],
+  undecided: ['This rule is still under review.', 'इस नियम पर अभी फ़ैसला बाकी है।'],
+  denied: ['Admin access required.', 'इस पेज के लिए एडमिन लॉगिन ज़रूरी है।'],
+  mobile: ['Enter a valid 10-digit mobile number.', '10 अंकों का सही मोबाइल नंबर डालें।'],
+  dob: ['Investor must be at least 18 years old. Check the date of birth.', 'निवेशक की उम्र कम से कम 18 साल होनी चाहिए। जन्म की तारीख जाँचें।'],
+  payout: ['Check your UPI ID, bank account numbers, and 11-character IFSC.', 'अपनी UPI ID, बैंक खाता नंबर और 11 अक्षरों का IFSC जाँचें।'],
+  amount: ['Enter a positive amount with up to two decimals.', 'सही रकम भरें (ज़्यादा से ज़्यादा 2 दशमलव तक)।'],
+  payer: ['Enter a name using letters, not just numbers.', 'नाम में अक्षर लिखें, सिर्फ़ नंबर नहीं।'],
 }
 const route = () => (location.hash === '#superadmin' ? 'admin' : location.hash.slice(1) || 'home')
 function App() {
@@ -131,6 +137,7 @@ function App() {
   const seq = useRef(0)
   const [syncFailed, setSyncFailed] = useState(false)
   const [lastChange, announce] = useState('')
+  const [toastMsg, setToastMsg] = useState('')
   const nav = admin ? management : investor
   const current = nav.find((n) => n[0] === page) || nav[0]
   useEffect(() => {
@@ -158,6 +165,7 @@ function App() {
     toggle(false)
     flash(false)
     announce('')
+    setToastMsg('')
     mark(-1)
     setHidden(false)
     setSyncFailed(false)
@@ -205,6 +213,24 @@ function App() {
               ? t('Confirmed · View transactions', 'पुष्टि हुई · लेनदेन देखें')
               : '',
         )
+        const toastLabels = {
+          profile: t('Profile saved', 'प्रोफ़ाइल सेव हो गई'),
+          submit: t('Amount reserved · Enter payment details', 'रकम तय हो गई · अब पेमेंट की जानकारी दें'),
+          reportTransfer: t('Payment details submitted for review', 'पेमेंट की जानकारी जाँच के लिए भेज दी गई'),
+          release: t('Reservation cancelled', 'बुकिंग रद्द हो गई'),
+          releaseHold: t('Reservation released', 'बुकिंग हटा दी गई'),
+          round: t('Funding round created', 'नया फ़ंडिंग राउंड बन गया'),
+          business: t('Receiving Bank & UPI details saved', 'बैंक व UPI की जानकारी सेव हो गई'),
+          state: t('Round status updated', 'राउंड का स्टेटस बदल गया'),
+          reserve: t('Reserve balance updated', 'कैश रिज़र्व अपडेट हो गया'),
+          verify: t('Investor profile verified', 'निवेशक प्रोफ़ाइल की जाँच पूरी हुई'),
+          withdraw: t('Withdrawal request submitted', 'पैसे निकालने की रिक्वेस्ट भेज दी गई'),
+          settle: t('Shop settlement started', 'दुकान से हिसाब शुरू किया गया'),
+          reroute: t('Renewal round updated', 'दोबारा निवेश का राउंड बदल गया'),
+          review: t('Withdrawal stage updated', 'निकासी का स्टेटस अपडेट हुआ'),
+          payment: t('Payment decision recorded', 'पेमेंट पर फ़ैसला सेव हो गया'),
+        }
+        setToastMsg(toastLabels[action.type] || t('Record saved', 'रिकॉर्ड सेव हुआ'))
         localStorage.setItem('ledgerChanged', String(Date.now()))
         flash(true)
         setTimeout(() => flash(false), 2500)
@@ -377,9 +403,11 @@ function App() {
     )
   if (!d || d.admin !== admin)
     return (
-      <div className="center">
-        <img src="/sunaar-khata-icon.png" width="52" height="52" alt="" />
-        {error || 'Sunaar Khata'}
+      <div className="center loadingShell">
+        <div className="loadingEmblem">
+          <img src="/sunaar-khata-emblem.png" width="52" height="52" alt="" />
+        </div>
+        <span className="loadingText">{error || 'Sunaar Khata'}</span>
         {error && (
           <button className="btn" onClick={() => location.reload()}>
             Reload
@@ -399,10 +427,10 @@ function App() {
             <X />
           </button>
           <nav>
-            <div className="navGroup">{admin ? t('MANAGEMENT', 'प्रबंधन') : t('MAIN MENU', 'मुख्य मेन्यू')}</div>
+            <div className="navGroup">{admin ? t('MANAGEMENT', 'एडमिन मेन्यू') : t('MAIN MENU', 'मुख्य मेन्यू')}</div>
             {nav.map(([key, Icon, en, h], idx) => (
               <div key={key}>
-                {idx === 6 && (
+                {idx === (admin ? 7 : 6) && (
                   <div className="navGroup separated">
                     {admin ? t('RECORDS', 'रिकॉर्ड') : t('ACCOUNT', 'खाता')}
                   </div>
@@ -511,19 +539,40 @@ function App() {
             <footer>
               {t(
                 'Returns are estimates. Payments may be delayed and principal may be lost.',
-                'ब्याज अनुमानित है। भुगतान में देरी और मूलधन का नुकसान संभव है।',
+                'ब्याज अनुमानित है। पेमेंट में देरी या जमा रकम में नुकसान भी हो सकता है।',
               )}{' '}
-              <a href="#policies">{t('Risk disclosures', 'जोखिम पढ़ें')}</a>
+              <a href="#policies">{t('Risk disclosures', 'जोखिम के नियम पढ़ें')}</a>
             </footer>
           </main>
         </div>
         {dialog && <Dialogs key={dialog.type} {...dialog} />}
+        <nav className="mobileBottomNav" aria-label={t('Quick navigation', 'त्वरित मेनू')}>
+          {(admin
+            ? [
+                ['admin', LayoutDashboard, 'Overview', 'ओवरव्यू'],
+                ['admin-payments', ClipboardCheck, 'Payments', 'भुगतान'],
+                ['admin-withdrawals', ArrowDownToLine, 'Withdrawals', 'निकासी'],
+                ['admin-users', Users, 'Investors', 'निवेशक'],
+              ]
+            : [
+                ['dashboard', LayoutDashboard, 'Home', 'होम'],
+                ['rounds', Layers, 'Invest', 'निवेश'],
+                ['investments', Wallet, 'Holdings', 'मेरे निवेश'],
+                ['profile', UserRound, 'Profile', 'प्रोफ़ाइल'],
+              ]
+          ).map(([to, Icon, en, hiLabel]) => (
+            <a key={to} href={'#' + to} className={current[0] === to ? 'active' : ''}>
+              <Icon size={18} />
+              <span>{t(en, hiLabel)}</span>
+            </a>
+          ))}
+        </nav>
         {notice && (
           <div role="status" className="toast">
             {lastChange ? (
               <a href="#admin-transactions">{lastChange} ↗</a>
             ) : (
-              t('Record saved', 'रिकॉर्ड सेव हुआ')
+              toastMsg || t('Record saved', 'रिकॉर्ड सेव हुआ')
             )}
           </div>
         )}

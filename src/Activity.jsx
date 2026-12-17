@@ -74,19 +74,19 @@ export default function Activity() {
       true,
     )
   const totals = [
-    [ArrowDownLeft, t('Invested', 'निवेश'), sum('Investment')],
-    [ArrowUpRight, t('Paid out', 'भुगतान'), sum('Withdrawal', 'Interest')],
-    [RefreshCw, t('Renewed', 'नवीनीकरण'), sum('Renewal')],
+    [ArrowDownLeft, t('Invested', 'कुल जमा'), sum('Investment')],
+    [ArrowUpRight, t('Paid out', 'वापस मिले'), sum('Withdrawal', 'Interest')],
+    [RefreshCw, t('Renewed', 'दोबारा निवेश'), sum('Renewal')],
   ]
   return (
     <>
       <div className="between sectionTitle">
         <div>
-          <h1>{t('Transaction history', 'लेनदेन का इतिहास')}</h1>
+          <h1>{t('Transaction history', 'लेनदेन का हिसाब')}</h1>
           <p>
             {t(
               'Only confirmed entries appear here. Select a transaction for its receipt.',
-              'यहाँ केवल पुष्ट लेनदेन हैं। रसीद देखने के लिए एंट्री चुनें।',
+              'यहाँ केवल पक्के हो चुके लेनदेन दिखते हैं। रसीद देखने के लिए किसी भी एंट्री पर क्लिक करें।',
             )}
           </p>
         </div>
@@ -113,7 +113,7 @@ export default function Activity() {
           <SearchBox
             value={q}
             onChange={search}
-            label={t('Search ID, reference or amount', 'आईडी, संदर्भ या राशि खोजें')}
+            label={t('Search ID, reference or amount', 'आईडी, UTR या रकम खोजें')}
           />
           <label>
             {t('Type', 'प्रकार')}
