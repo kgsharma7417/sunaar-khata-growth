@@ -7,7 +7,6 @@ import {
   CalendarDays,
   Wallet,
   Calculator as Calc,
-  ShieldCheck,
   FlaskConical,
 } from 'lucide-react'
 import { app, artwork, cloud, emailAccess, googleAccess } from './services'
@@ -55,7 +54,13 @@ function Access({ onEnter, showAdmin, signup }) {
     warn('')
     lock(true)
     try {
-      await emailAccess(signup, form.get('email').trim(), form.get('password'), form.get('name')?.trim())
+      await emailAccess(
+        signup,
+        form.get('email').trim(),
+        form.get('password'),
+        form.get('name')?.trim(),
+        showAdmin,
+      )
       await onEnter(showAdmin ? 'admin' : 'dashboard')
     } catch (e) {
       warn(
@@ -73,7 +78,7 @@ function Access({ onEnter, showAdmin, signup }) {
         {signup
           ? t('Create a test account', 'टेस्ट खाता बनाएँ')
           : showAdmin
-            ? t('Admin sign in', 'एडमिन लॉगिन')
+            ? t('Superadmin sign in', 'सुपरएडमिन लॉगिन')
             : t('Welcome back', 'फिर से स्वागत है')}
       </h2>
       {app && (
@@ -100,12 +105,17 @@ function Access({ onEnter, showAdmin, signup }) {
         </>
       )}
       <p>
-        {cloud
-          ? t('Use your Firebase test account.', 'अपना Firebase टेस्ट खाता इस्तेमाल करें।')
-          : t(
-              'Use fictional details and a test password. Accounts stay in this browser’s demo.',
-              'काल्पनिक ईमेल और टेस्ट पासवर्ड भरें। खाता इसी ब्राउज़र के डेमो में रहेगा।',
-            )}
+        {showAdmin
+          ? t(
+              'Use the verified owner account with Google or Firebase email and password.',
+              'मालिक के सत्यापित खाते से Google या Firebase ईमेल और पासवर्ड से लॉगिन करें।',
+            )
+          : cloud
+            ? t('Use your Firebase test account.', 'अपना Firebase टेस्ट खाता इस्तेमाल करें।')
+            : t(
+                'Use fictional details and a test password. Accounts stay in this browser’s demo.',
+                'काल्पनिक ईमेल और टेस्ट पासवर्ड भरें। खाता इसी ब्राउज़र के डेमो में रहेगा।',
+              )}
       </p>
       {signup && (
         <label>
@@ -245,17 +255,10 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
                       </a>
                     )
                   )}
-                  {!cloud && !signed ? (
-                    <button disabled={busy} className="btn" onClick={() => enterSample('admin')}>
-                      <ShieldCheck size={17} />
-                      {t('Admin demo', 'एडमिन डेमो')}
-                    </button>
-                  ) : (
-                    <a className="btn" href="#learn">
-                      <Calc size={17} />
-                      {t('Calculator', 'कैलकुलेटर')}
-                    </a>
-                  )}
+                  <a className="btn" href="#learn">
+                    <Calc size={17} />
+                    {t('Calculator', 'कैलकुलेटर')}
+                  </a>
                 </div>
                 {!access && !signed && (
                   <a className="textLink" href="#register">
@@ -269,7 +272,7 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
                   onEnter={enter}
                   key={page}
                   signup={page === 'register'}
-                  showAdmin={page.startsWith('admin') && cloud}
+                  showAdmin={page.startsWith('admin')}
                 />
               ) : (
                 <img

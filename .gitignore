@@ -8,3 +8,4 @@ dist/
 *firebase-adminsdk*.json
 PROJECT_CONTEXT.md
 .vercel/
+.firebase/

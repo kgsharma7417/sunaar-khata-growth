@@ -333,6 +333,10 @@ export function view(s, user, admin = false) {
     chart: series(s, items),
     summary: {
       amount: total(active, 'amount'),
+      cashPaid: total(
+        events.filter((e) => e.type === 'Withdrawal' || e.type === 'Interest'),
+        'amount',
+      ),
       interest: total(active, 'interest'),
       expected: active.reduce((n, i) => n + (i.request ? get(requests, i.request).total : i.expected), 0),
       paid: total(

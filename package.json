@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "test:firebase": "firebase emulators:exec --project demo-sunaar-khata --config firebase.test.json --only auth,firestore \"node scripts/integration.mjs\""
   },
   "type": "module",
   "dependencies": {

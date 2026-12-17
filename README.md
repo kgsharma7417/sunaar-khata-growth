@@ -11,15 +11,19 @@ npm ci
 npm run dev
 ```
 
-Open [the homepage](http://localhost:5173/). Select **Explore investor demo** or **Admin demo** to review fictional data. The sample user can switch between both roles. Test accounts created via [registration](http://localhost:5173/#register) have investor access only. Sign out via the profile menu to switch accounts. The demo starts on 18 September 2027. The local server keeps a separate sample ledger per browser profile under the ignored `.demo` folder. Demo admins in that browser can see fictional records and test email addresses. Use a test password that you don't use anywhere else.
+Open [the homepage](http://localhost:5173/). Select **Explore investor demo** to review fictional data. The sample user has investor access only. Test accounts created via [registration](http://localhost:5173/#register) have investor access only. Sign out via the profile menu to switch accounts. The demo starts on 18 September 2027. The local server keeps a separate sample ledger per browser profile under the ignored `.demo` folder. The verified owner can review fictional records and test email addresses for that browser. Use a test password that you don't use anywhere else.
+
+## Superadmin access
+
+Set the server-only `SUPERADMIN_EMAIL` in `.env.local` to a single owner email and configure the Firebase web settings. Restart Vite. Open [superadmin sign-in](http://localhost:5173/#admin) and choose Google or an existing verified Firebase email/password account. Sign out of the investor demo first or select **Switch account**. The server checks the verified email on each privileged request. No owner address means that superadmin access is disabled. Sample accounts, local email registration and an admin claim on a different account do not confer access.
 
 ## Try the main flows
 
-1. From **Explore investor demo**, in **Funding Rounds**, record a simulated payment with a unique reference such as `TEST-9001`. Switch to **Admin Panel → Payments** to confirm or reject it. Confirmation marks the simulated receipt date and rechecks the limit.
-2. In **My Investments**, open the investment, print its draft certificate or request full withdrawal. Complete each stage in **Admin Panel → Withdrawals**. A simulated payout requires a sufficient reserve and a new reference. Reserve balances are recorded separately.
+1. From **Explore investor demo**, in **Funding Rounds**, record a simulated payment with a unique reference such as `TEST-9001`. Sign in as the verified owner and open **Superadmin → Payments** to confirm or reject it. Confirmation marks the simulated receipt date and rechecks the limit.
+2. In **My Investments**, open the investment, print its draft certificate or request full withdrawal. Complete each stage in **Superadmin → Withdrawals**. A simulated payout requires a sufficient reserve and a new reference. Reserve balances are recorded separately.
 3. To test renewal, advance the admin demo clock to a maturity date. Create a funding round with enough room, switch back to the investor, and choose renewal from the mature investment. An approved renewal issues a new ID. If capacity changes while a renewal is pending, completion is blocked pending manual policy review.
 4. **Admin overview** tracks total principal, reserves after pending requests, interest liability, upcoming maturities and open funding. Search investors by test email, name or ID. Use the other screens to review individual payment references, withdrawals, investment history and audit entries.
-5. **Calculator** uses proportional months to reproduce the example amounts. **Reports & Audit** includes a one-year profit and loss illustration and JSON report exports in paise.
+5. **Calculator** uses the shared proportional-month formula locally. All ledger and settlement calculations run on the server. **Reports & Audit** includes a one-year profit and loss illustration and JSON report exports in paise.
 
 ## Demo assumptions
 
@@ -34,7 +38,7 @@ No external configuration is required for the local demo. Copy `.env.example` to
 
 - Firebase web configuration initializes the SDK. Analytics stays off unless `VITE_FIREBASE_ANALYTICS=true`. All VITE-prefixed values are visible to the browser.
 - For Google sign-in, configure the Firebase web settings in `.env.local`, enable the Google provider in Firebase Authentication and include localhost in the authorized domains. The sign-in popup uses Firebase. The server verifies the ID token before linking a local demo profile. The local ledger stores a hashed Google UID and a generic display name. Email registration in local mode is simulated on this computer.
-- To test shared Firebase mode, use a test project with Firestore, Email/Password and Google providers enabled and localhost configured. Set `VITE_FIREBASE_DEMO=true` and supply server-side Application Default Credentials outside the project. The API verifies the Firebase ID token. Only test users with the boolean `admin` custom claim can use the admin panel. Review the supplied Firestore rules with existing project rules before enabling this mode. The browser needs no direct access to the ledger.
+- To test shared Firebase mode, use a test project with Firestore, Email/Password and Google providers enabled and localhost configured. Set `VITE_FIREBASE_DEMO=true` and supply server-side Application Default Credentials outside the project. The API verifies the Firebase ID token. The same single verified owner rule applies. Review the supplied Firestore rules with existing project rules before enabling this mode. The browser needs no direct access to the ledger.
 - Firestore mode uses a single transactional `growthDemo/ledger-v1` document for small tests. A scalable production ledger and independently reviewed access controls remain future work.
 - The default artwork lives in `public/coins.png`. Optional Cloudinary delivery uses a cloud name and an existing public image ID. Leave both empty for local artwork. Set `VITE_COMMUNITY_URL` only for a group link intended for the demo audience.
 - Keep service account files, API secrets, real identity documents and personal bank details outside the project.
@@ -48,3 +52,5 @@ npm run preview
 ```
 
 The Node API is mounted by Vite during development and preview on localhost. A static upload of `dist` alone cannot serve the API. With the local demo running on port 5173 and Chrome installed, run `npm run smoke` in another terminal to exercise the browser flows. The smoke test creates sample records and screenshots in the test browser's local dataset.
+
+With Chrome, Java and Firebase CLI installed, run `npm run test:firebase` to test both storage modes against the dedicated Auth and Firestore emulators. It initializes a fresh fictional ledger for `demo-sunaar-khata`, exercises separate investor and owner accounts, and checks login, reload, payment approval, withdrawal, audit, reporting and mobile screens. The test does not use live accounts or the production database.

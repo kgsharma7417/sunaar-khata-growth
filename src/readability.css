@@ -1,0 +1,799 @@
+:root {
+  --muted: #b1b4be;
+  --line: #303237;
+  font-size: 16px;
+  --panel: #17191d;
+}
+body {
+  line-height: 1.5;
+}
+html[lang='hi'] body {
+  line-height: 1.65;
+}
+h2,
+.recent h2 {
+  font-size: 20px;
+  letter-spacing: -0.35px;
+}
+h3 {
+  font-size: 17px;
+}
+small,
+.record .muted,
+.demo,
+.tag,
+.legend,
+.range select,
+.navGroup,
+.txn small,
+td small,
+footer,
+.count {
+  font-size: 13px;
+}
+header h2 {
+  font-size: 23px;
+}
+.lang,
+.person,
+.textLink,
+.under,
+.row,
+.quick button,
+.heroStats span,
+.whatsapp,
+.stats span,
+.metrics .card > span,
+th {
+  font-size: 14px;
+}
+label,
+.btn,
+.navItem,
+input,
+select,
+.under b,
+.progressLabel span,
+.txn,
+.notice,
+.stack .notice,
+td,
+.stack p,
+.access p {
+  font-size: 15px;
+}
+input,
+select {
+  height: 49px;
+  padding-block: 10px;
+}
+input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+.navGroup {
+  font-size: 11px;
+  letter-spacing: 1.25px;
+  margin: 14px 15px;
+}
+.navItem {
+  font-weight: 580;
+  color: #c8cad1;
+}
+aside {
+  scrollbar-width: thin;
+  scrollbar-color: #3c3d42 transparent;
+}
+.brand {
+  min-height: 88px;
+}
+.sideBottom {
+  padding-top: 16px;
+}
+.sideBottom .switch {
+  margin-top: 8px;
+}
+.workspace main {
+  padding-block: 28px;
+}
+.sectionTitle h1,
+.sectionTitle h2 {
+  font-size: clamp(23px, 1.8vw, 31px);
+  line-height: 1.3;
+  font-weight: 690;
+  letter-spacing: -0.6px;
+}
+.sectionTitle > div > p {
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+  color: #bec1ca;
+  line-height: 1.65;
+}
+.hint svg {
+  color: var(--gold);
+  margin-top: 3px;
+}
+.menuLink {
+  font-size: 14px;
+}
+.siteHeader .siteLinks {
+  font-size: 15px;
+}
+.siteHeader .brand small,
+aside .brand small {
+  font-size: 9px;
+}
+.site .introText .btn {
+  font-size: 15px;
+}
+.siteHeader .brand,
+.brand {
+  font-size: 22px;
+}
+.site .riskText,
+.site .termsStrip small {
+  font-size: 14px;
+}
+.workspace .sectionTitle {
+  flex-wrap: wrap;
+}
+.sectionTitle > .btn {
+  white-space: nowrap;
+}
+.cardTitle,
+.blankState {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+.cardTitle > span {
+  width: 47px;
+  height: 47px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  background: #342c1f;
+  border-radius: 14px;
+}
+.cardTitle small,
+.withdrawAmount small,
+.roundGrid .funding > small {
+  font-size: 14px;
+  margin-top: 3px;
+}
+.profiles .cardTitle {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.profiles input[type='checkbox'] {
+  width: 19px;
+  height: 19px;
+  cursor: pointer;
+}
+.profiles label {
+  color: #dedfe5;
+  font-size: 16px;
+}
+.profiles .row {
+  font-size: 15px;
+}
+.profiles > section {
+  gap: 21px;
+}
+.profiles > section + section p {
+  margin-bottom: 4px;
+}
+.profiles .cardTitle + label > input {
+  margin-top: 10px;
+}
+.adminTools > .searchBox {
+  max-width: 365px;
+}
+.withdrawSummary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.withdrawSummary section {
+  padding: 20px 23px;
+}
+.withdrawSummary section:nth-child(2) .cardTitle > span,
+.withdrawSummary section:nth-child(2) > span {
+  background: #17362d;
+  color: var(--green);
+}
+.withdrawSummary b {
+  display: block;
+  font-size: 24px;
+  font-weight: 670;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+.withdrawSummary small {
+  margin: 0;
+  color: #c1c3cb;
+}
+.withdrawEntry details {
+  border-bottom: none;
+  padding: 0;
+}
+.withdrawEntry summary {
+  list-style: none;
+  display: grid;
+  align-items: center;
+  gap: 25px;
+  grid-template-columns: 1fr minmax(130px, auto) minmax(110px, auto) 20px;
+  line-height: 1.5;
+  padding: 22px 0 7px;
+}
+.withdrawEntry summary::-webkit-details-marker {
+  display: none;
+}
+.withdrawEntry summary > .tag {
+  justify-self: end;
+}
+.withdrawEntry summary:hover .cardTitle b {
+  color: var(--gold);
+}
+.withdrawEntry summary > svg {
+  color: var(--muted);
+}
+.withdrawEntry details[open] summary > svg {
+  transform: rotate(180deg);
+}
+.withdrawEntry b {
+  font-size: 17px;
+}
+.withdrawAmount {
+  text-align: right;
+}
+.withdrawAmount b {
+  font-size: 19px;
+}
+.withdrawEntry + .withdrawEntry {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+}
+.withdrawDetail {
+  margin: 12px 0;
+  background: #101114;
+  border-radius: 14px;
+  padding: 11px 22px;
+}
+.withdrawDetail .textLink {
+  padding: 14px 0;
+}
+.withdrawEntry .actions {
+  justify-content: flex-end;
+}
+.historyTabs {
+  display: flex;
+  border-bottom: 1px solid #37383e;
+  gap: 27px;
+  margin-top: 7px;
+}
+.historyTabs button {
+  color: #b2b3ba;
+  font-size: 15px;
+  padding: 13px 4px;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+}
+.historyTabs button[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.blankState {
+  padding: 32px 0 12px;
+  color: var(--muted);
+  gap: 12px;
+  font-size: 15px;
+}
+.roundGrid .openRound {
+  background: linear-gradient(135deg, #292319, #171719 90%);
+  border-color: #6f552b;
+}
+.roundGrid .funding {
+  padding: 22px;
+}
+.roundGrid .progressLabel {
+  margin-top: 3px;
+  padding-top: 0;
+  flex-wrap: wrap;
+}
+.fundedLabel {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 24px;
+}
+.roundGrid .under {
+  flex-wrap: wrap;
+}
+.closedRound {
+  margin-top: auto;
+  border-top: 1px solid #36383d;
+  min-height: 45px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #bac0c8;
+  font-size: 15px;
+  font-weight: 600;
+  padding-top: 10px;
+}
+.roundGrid .progress {
+  margin-block: 15px;
+}
+.roundGrid .btn {
+  margin-top: auto;
+}
+@media (max-width: 900px) {
+  .withdrawSummary section {
+    padding: 16px;
+  }
+  .withdrawSummary .cardTitle {
+    gap: 10px;
+  }
+  .withdrawSummary b {
+    font-size: 19px;
+  }
+  .withdrawSummary .cardTitle > span {
+    width: 35px;
+    height: 35px;
+  }
+  .withdrawEntry summary {
+    gap: 12px;
+  }
+}
+@media (max-width: 650px) {
+  .sectionTitle > div > p {
+    font-size: 14px;
+  }
+  .sectionTitle > div {
+    flex: 1 1 100%;
+  }
+  .withdrawSummary {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .withdrawSummary .cardTitle:last-child {
+    grid-column: 1/-1;
+  }
+  .withdrawSummary .cardTitle:last-child > div {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .withdrawSummary small,
+  .cardTitle small,
+  .withdrawAmount small {
+    font-size: 12px;
+  }
+  .withdrawSummary section {
+    padding: 12px;
+  }
+  .withdrawEntry summary {
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+  }
+  .withdrawAmount b {
+    font-size: 16px;
+  }
+  .withdrawEntry .cardTitle > span {
+    display: none;
+  }
+  .withdrawEntry summary > .tag {
+    justify-self: start;
+  }
+  .withdrawEntry summary > svg {
+    justify-self: end;
+  }
+  .withdrawEntry b {
+    font-size: 15px;
+  }
+  .withdrawEntry .cardTitle small {
+    overflow-wrap: anywhere;
+  }
+  .historyTabs {
+    gap: 18px;
+  }
+  .historyTabs button {
+    font-size: 13px;
+  }
+  .adminTools > .searchBox {
+    max-width: none;
+  }
+  .withdrawDetail {
+    padding: 7px 12px;
+  }
+  .profiles .cardTitle h2 {
+    font-size: 17px;
+  }
+  .profiles label {
+    font-size: 15px;
+  }
+  .roundGrid .funding {
+    padding: 18px;
+  }
+}
+.stack > .searchBox,
+.card > .searchBox {
+  margin: 15px 0 5px;
+}
+.searchBox svg {
+  top: 16px;
+}
+.stats b {
+  font-variant-numeric: tabular-nums;
+}
+.calcGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gap);
+}
+.calcGrid .card {
+  padding: clamp(20px, 2.4vw, 36px);
+  border-radius: 20px;
+}
+.calcInputs {
+  gap: 20px;
+}
+.calcInputs label,
+.byChoice label {
+  font-size: 16px;
+  color: #ecebed;
+  font-weight: 620;
+}
+.rupeeInput {
+  position: relative;
+  display: block;
+  color: var(--gold);
+}
+.rupeeInput > span {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 25px;
+}
+.rupeeInput input {
+  font-size: 26px;
+  padding: 8px 12px 8px 46px;
+  height: 60px;
+  font-weight: 650;
+  letter-spacing: 0.1px;
+}
+.quick {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.quick button {
+  background: #1f2126;
+  border: 1px solid #373a40;
+  border-radius: 9px;
+  min-height: 39px;
+  padding: 7px 10px;
+  font-weight: 620;
+  color: #d9dbe1;
+  flex: 1;
+  white-space: nowrap;
+}
+.quick button[aria-pressed='true'],
+.quick button:hover {
+  color: var(--gold);
+  background: #342b1c;
+  border-color: #9b7942;
+}
+.byChoice .quick {
+  margin-top: 9px;
+}
+.termRange {
+  height: 10px;
+  accent-color: var(--gold);
+  padding: 0;
+  margin: 4px 0 12px;
+  cursor: pointer;
+}
+.calcResult {
+  background: radial-gradient(ellipse at 100% 0%, #392d19, transparent 65%), #1b1916;
+  border-color: #57462b;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  justify-content: center;
+}
+.calcLabel {
+  color: #ead5ac;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+}
+.calcResult output {
+  display: block;
+  line-height: 1.24;
+  font-size: clamp(32px, 3.1vw, 52px);
+  font-weight: 710;
+  letter-spacing: -1px;
+  overflow-wrap: anywhere;
+}
+.calcSummary {
+  display: flex;
+  gap: clamp(20px, 3vw, 45px);
+  align-items: center;
+  padding-block: 22px;
+}
+.calcResult p {
+  color: #d4ccbf;
+  border-top: 1px solid #483d2d;
+  padding-top: 19px;
+}
+.rateRing {
+  border-radius: 50%;
+  background: conic-gradient(var(--green) var(--portion), var(--gold) 0);
+  padding: 13px;
+  width: clamp(120px, 11vw, 162px);
+  aspect-ratio: 1;
+  flex-shrink: 0;
+}
+.rateRing > div {
+  background: #1b1916;
+  border-radius: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  height: 100%;
+}
+.rateRing b {
+  font-size: 30px;
+  line-height: 1.2;
+}
+.rateRing small {
+  margin: 0;
+  color: #c8c1b3;
+}
+.resultLines {
+  display: grid;
+  gap: 17px;
+  min-width: 0;
+}
+.resultLines span {
+  font-size: 15px;
+  color: #d8d2c7;
+}
+.resultLines span:before {
+  content: '';
+  display: inline-block;
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+  background: var(--gold);
+  margin-right: 8px;
+}
+.resultLines > div + div span:before {
+  background: var(--green);
+}
+.resultLines strong {
+  display: block;
+  margin-top: 3px;
+  font-size: clamp(18px, 1.4vw, 24px);
+  overflow-wrap: anywhere;
+}
+@media (min-width: 1031px) and (max-height: 835px) {
+  .navItem {
+    height: 41px;
+    margin-block: 2px;
+  }
+  .navGroup,
+  .navGroup.separated {
+    padding-top: 8px;
+    margin: 9px 14px;
+  }
+  .brand {
+    min-height: 75px;
+  }
+  .sideBottom {
+    padding-top: 10px;
+  }
+  .sideBottom .switch {
+    height: 46px;
+    padding-top: 6px;
+  }
+  aside {
+    padding-bottom: 9px;
+  }
+}
+@media (min-width: 1031px) and (max-width: 1240px) {
+  .siteHeader .brand,
+  aside .brand {
+    font-size: 19px;
+  }
+  .navItem,
+  .whatsapp {
+    padding-inline: 10px;
+    gap: 9px;
+    font-size: 14px;
+  }
+  .whatsapp {
+    font-size: 12px;
+  }
+  .txn {
+    font-size: 13px;
+  }
+  .recent h2 {
+    font-size: 17px;
+  }
+  .dashboard .heroStats span {
+    font-size: 12px;
+  }
+  .under,
+  .under b {
+    font-size: 13px;
+  }
+  .portfolio .btn {
+    padding-inline: 12px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 950px) {
+  .calcGrid {
+    grid-template-columns: 1fr;
+  }
+  .calcSummary {
+    padding-block: 8px;
+  }
+  .siteHeader .siteLinks {
+    font-size: 14px;
+  }
+}
+@media (max-width: 800px) {
+  .sectionTitle h1,
+  .sectionTitle h2 {
+    font-size: 22px;
+  }
+  header h2 {
+    font-size: 18px;
+  }
+  .workspace main {
+    padding-block: 19px;
+  }
+  .navItem {
+    font-size: 15px;
+  }
+  .stack p,
+  .notice,
+  .stack .notice,
+  .hint,
+  .row,
+  .sectionTitle > div > p {
+    font-size: 14px;
+  }
+  h2,
+  .recent h2 {
+    font-size: 18px;
+  }
+  .quick button {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+  .calcInputs {
+    gap: 15px;
+  }
+  .calcResult p {
+    font-size: 14px;
+  }
+  .rateRing {
+    width: 115px;
+    padding: 10px;
+  }
+  .rateRing b {
+    font-size: 26px;
+  }
+  .btn,
+  .txn,
+  .under,
+  .under b,
+  .lang,
+  .person,
+  .textLink {
+    font-size: 13px;
+  }
+  .heroStats span,
+  .tag,
+  .demo,
+  .txn small,
+  .count,
+  footer {
+    font-size: 12px;
+  }
+  .siteHeader .siteLinks,
+  .site .introText .btn {
+    font-size: 12px;
+  }
+  .siteHeader .brand {
+    font-size: 18px;
+  }
+  .siteHeader .brand small {
+    font-size: 7px;
+  }
+}
+@media (max-width: 540px) {
+  .demo {
+    font-size: 10px;
+  }
+  .header h2,
+  header h2 {
+    font-size: 16px;
+  }
+  .siteHeader .brand {
+    font-size: 16px;
+  }
+  .siteHeader .btn,
+  .siteHeader .plain {
+    font-size: 12px;
+  }
+  .siteHeader .brand small {
+    letter-spacing: 1px;
+  }
+  .recent h2,
+  .chart h2,
+  .sectionTitle h2 {
+    font-size: 17px;
+  }
+  .txn,
+  .textLink,
+  .range select,
+  .under,
+  .under b {
+    font-size: 12px;
+  }
+  .heroStats span {
+    font-size: 11px;
+  }
+  .calcGrid .card {
+    padding: 18px;
+  }
+  .calcInputs label {
+    font-size: 15px;
+  }
+  .calcInputs .quick {
+    gap: 7px;
+  }
+  .calcInputs > .quick {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .sectionTitle h1 {
+    font-size: 20px;
+  }
+  .rateRing {
+    width: 100px;
+  }
+  .rateRing b {
+    font-size: 23px;
+  }
+  .calcSummary {
+    gap: 20px;
+  }
+  .intro h1 {
+    letter-spacing: -1.2px;
+  }
+  .btn {
+    padding-inline: 10px;
+  }
+  .navGroup {
+    font-size: 11px;
+  }
+}

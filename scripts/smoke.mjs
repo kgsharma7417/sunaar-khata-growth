@@ -52,44 +52,57 @@ try {
   await click('Continue')
   await page.getByText('Welcome back, Test').waitFor()
   await logout()
-  await click('Admin demo')
-  await page.locator('.metrics').waitFor()
-  await page.screenshot({ path: '.demo/testAdmin.png' })
-  await go('admin-users')
-  await page.locator('input[type=search]').fill('example@example.test')
-  assert.equal(await page.locator('.personRow').count(), 1)
-  await go('dashboard')
+  assert.equal(await page.getByText('Admin demo').count(), 0)
+  await page.goto(base + '#admin')
+  await page.getByText('Superadmin sign in').waitFor()
+  await click('Explore investor demo')
+  await page.locator('.portfolio').waitFor()
+  assert.equal(await page.locator('.switch').count(), 0)
   assert.equal(await page.locator('.portfolio h1').textContent(), '₹1,25,000')
   await page.screenshot({ path: '.demo/test1440.png' })
   await go('rounds')
+  assert.equal(await page.getByText('Simulate investment').count(), 1)
   await click('Simulate investment')
   await page.locator('[name=amount]').fill('2300.50')
   await page.locator('[name=ref]').fill('DEMO-1234')
   await page.locator('input[type=checkbox]').check()
   await confirm()
-  await go('admin-payments')
-  await click('Verify & confirm')
-  await confirm()
-  await go('dashboard')
-  assert.equal(await page.locator('.portfolio h1').textContent(), '₹1,27,300.50')
-  await click('Withdraw')
+  await page.getByText('DEMO-1234').waitFor()
+  await go('withdrawals')
+  await page.locator('.withdrawEntry summary').first().click()
+  await click('View receipt')
+  await page.locator('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  await click('New request')
   await page.locator('dialog .btn').first().click()
   await confirm()
-  await go('admin-withdrawals')
-  for (const state of ['Under review', 'Approved', 'Processing', 'Completed']) {
-    await page.locator('button').filter({ hasText: state }).first().click()
-    if (state === 'Completed') await page.locator('[name=ref]').fill('WD-1000')
-    await confirm()
-  }
+  await page.getByText('Requested', { exact: true }).waitFor()
   await go('investments')
   await page.locator('tbody button').first().click()
   await click('Certificate')
   await page.getByText('Verification ID').waitFor()
   await page.keyboard.press('Escape')
-  await go('calculator')
-  await page.getByText('₹11,200.00').waitFor()
-  await page.locator('main select').first().selectOption('6')
-  await page.getByText('₹10,350.00').waitFor()
+  for (const path of ['learn', 'calculator']) {
+    await page.goto(base + '#' + path)
+    const result = page.locator('output')
+    await result.waitFor()
+    assert.equal(await result.textContent(), '₹11,200.00')
+    await page.locator('input[name=principal]').fill('₹10,000')
+    await page.locator('.byChoice button').last().click()
+    assert.equal(await result.textContent(), '₹11,200.00')
+    await page.locator('main select').first().selectOption('3')
+    assert.equal(await result.textContent(), '₹10,300.00')
+    await page.locator('main select').first().selectOption('0')
+    await page.getByText(/still undecided/).waitFor()
+    await page.locator('.byChoice button').first().click()
+    assert.equal(await result.textContent(), '₹10,000.00')
+    await page.locator('main select').first().selectOption('6')
+    assert.equal(await result.textContent(), '₹10,350.00')
+    await page.locator('input[name=principal]').fill('1999')
+    await page.getByRole('alert').waitFor()
+    await click('Reset')
+    assert.equal(await result.textContent(), '₹11,200.00')
+  }
   await go('profile')
   await page.locator('input[type=checkbox]').check()
   await page.locator('[name=nominee]').fill('Demo Person')
@@ -114,21 +127,15 @@ try {
     'profile',
     'policies',
     'calculator',
-    'admin',
-    'admin-rounds',
-    'admin-reports',
-    'admin-payments',
-    'admin-investments',
-    'admin-users',
-    'admin-withdrawals',
-    'admin-transactions',
   ]) {
     await go(key)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
     assert.ok(!overflow, 'Mobile overflow on ' + key)
   }
   assert.deepEqual(errors, [])
-  console.log('Local investor, admin, calculator, certificate, Hindi and mobile checks passed.')
+  console.log(
+    'Local investor, superadmin sign-in page, calculator, certificate, Hindi and mobile checks passed.',
+  )
 } finally {
   await browser.close()
 }

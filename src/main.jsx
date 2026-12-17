@@ -26,12 +26,13 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/manrope'
 import './style.css'
-import { api, cloud, watchAuth, logout } from './services'
+import { api, watchAuth, logout } from './services'
 import { UI, words } from './ui'
 import Home from './Home'
 import Dashboard from './Dashboard'
 import Pages from './Pages'
 import Dialogs from './Dialogs'
+import './readability.css'
 
 const investor = [
   ['dashboard', LayoutDashboard, 'Dashboard', 'डैशबोर्ड'],
@@ -56,6 +57,10 @@ const management = [
 ]
 const community = import.meta.env.VITE_COMMUNITY_URL
 const errors = {
+  connection: [
+    'Can’t reach the server. Check your connection and refresh before retrying.',
+    'सर्वर से संपर्क नहीं हुआ। कनेक्शन जाँचें और दोबारा कोशिश से पहले पेज रीफ़्रेश करें।',
+  ],
   limit: [
     'Enter at least ₹2,000 and stay within the available limit.',
     'न्यूनतम ₹2,000 और शेष सीमा के अंदर राशि भरें।',
@@ -73,7 +78,7 @@ const errors = {
   mobile: ['Use a 10-digit test mobile number.', '10 अंकों का टेस्ट मोबाइल नंबर इस्तेमाल करें।'],
   amount: ['Enter a positive amount with up to two decimals.', 'दो दशमलव तक सही राशि भरें।'],
 }
-const route = () => location.hash.slice(1) || 'home'
+const route = () => (location.hash === '#superadmin' ? 'admin' : location.hash.slice(1) || 'home')
 function App() {
   const [hi, language] = useState(localStorage.getItem('lang') === 'hi')
   const t = (en, h) => (hi ? h : en)
@@ -84,6 +89,7 @@ function App() {
   const [menu, toggle] = useState(false)
   const [dialog, show] = useState(null)
   const [error, warn] = useState('')
+  const [restricted, restrict] = useState(false)
   const [busy, lock] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [session, login] = useState(null)
@@ -128,16 +134,21 @@ function App() {
     } catch (e) {
       if (n !== seq.current) return
       if (e.message === 'login') {
+        await logout().catch(() => {})
         login(false)
         setData(null)
         close()
         return
       }
       if (e.message === 'denied' && admin) {
-        location.hash = 'dashboard'
+        setData(null)
+        close()
+        restrict(true)
         return
       }
-      fail(e)
+      if (action.type === 'load') {
+        warn(t('Could not refresh the records. Please try again.', 'रिकॉर्ड अपडेट नहीं हो पाए। फिर से कोशिश करें।'))
+      } else fail(e)
     } finally {
       if (n === seq.current) lock(false)
     }
@@ -152,6 +163,7 @@ function App() {
       }
     }).catch(() => warn('Cannot connect. Check the demo server and Firebase configuration.'))
     const move = () => {
+      restrict(false)
       navigate(route())
       close()
       toggle(false)
@@ -186,7 +198,7 @@ function App() {
     lock(true)
     try {
       if (sample) await api({ type: 'sample' })
-      if (!cloud) login(true)
+      login(true)
       location.hash = target
     } catch (e) {
       fail(e)
@@ -196,20 +208,49 @@ function App() {
   }
   async function signOut() {
     ++seq.current
-    await logout()
+    await logout().catch(fail)
     login(false)
     setData(null)
     close()
     drop('')
     toggle(false)
     setHidden(false)
+    restrict(false)
+    lock(false)
     location.hash = 'home'
   }
-  if (session !== null && (publicPage || !session))
+  if (publicPage || session === false)
     return (
       <UI.Provider value={{ t, tr, hi, busy, error, community }}>
         <Home page={page} session={session} enter={enter} signOut={signOut} changeLang={changeLang} />
       </UI.Provider>
+    )
+  if (admin && restricted)
+    return (
+      <main className="center">
+        <section className="card stack login">
+          <ShieldCheck className="gold" size={33} />
+          <h2>{t('Superadmin access only', 'केवल सुपरएडमिन के लिए')}</h2>
+          <p>
+            {t(
+              'Use the verified owner account to open this page.',
+              'इस पेज के लिए मालिक के सत्यापित खाते से लॉगिन करें।',
+            )}
+          </p>
+          <button
+            className="btn primary"
+            onClick={async () => {
+              await signOut()
+              location.hash = 'admin'
+            }}
+          >
+            {t('Switch account', 'खाता बदलें')}
+          </button>
+          <a className="textLink" href="#dashboard">
+            {t('Back to dashboard', 'डैशबोर्ड पर जाएँ')}
+          </a>
+        </section>
+      </main>
     )
   if (!d || d.admin !== admin)
     return (
@@ -217,13 +258,13 @@ function App() {
         <img src="/mark.svg" width="52" />
         {error || 'Sunaar Khata'}
         {error && (
-          <a href="#dashboard" onClick={() => location.reload()}>
+          <button className="btn" onClick={() => location.reload()}>
             Reload
-          </a>
+          </button>
         )}
       </div>
     )
-  const name = admin ? t('Demo Admin', 'डेमो प्रशासक') : d.profile.name
+  const name = admin ? t('Superadmin', 'सुपरएडमिन') : d.profile.name
   const context = { d, t, tr, hi, hidden, setHidden, admin, run, open, close, busy, error, community }
   return (
     <UI.Provider value={context}>
@@ -271,7 +312,7 @@ function App() {
             {d.canAdmin && (
               <a className="navItem switch" href={admin ? '#dashboard' : '#admin'}>
                 <ShieldCheck size={19} />
-                {admin ? t('Investor Portal', 'निवेशक पोर्टल') : t('Admin Panel', 'एडमिन पैनल')}
+                {admin ? t('Investor Portal', 'निवेशक पोर्टल') : t('Superadmin', 'सुपरएडमिन')}
                 <ChevronRight size={16} />
               </a>
             )}
@@ -333,7 +374,14 @@ function App() {
             </div>
           </header>
           <main key={page}>
-            {error && !dialog && <div className="error">{error}</div>}
+            {error && !dialog && (
+              <div className="between notice" role="alert">
+                {error}
+                <button className="textLink" disabled={busy} onClick={() => run({ type: 'load' })}>
+                  {t('Refresh', 'रीफ़्रेश')}
+                </button>
+              </div>
+            )}
             {current[0] === 'dashboard' ? <Dashboard /> : <Pages page={current[0].replace('admin-', '')} />}
             <footer>
               {t(

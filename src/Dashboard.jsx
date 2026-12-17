@@ -75,12 +75,13 @@ export function RoundCard({ r, compact = false }) {
   const { t, hi, open, admin } = useUI()
   const pct = Math.min(100, Math.floor((r.confirmed * 100) / r.target))
   return (
-    <section className="card funding">
+    <section className={'card funding ' + (r.status === 'Open' ? 'openRound' : '')}>
       <div className="between">
         <h2>{compact ? t('Funding round', 'फ़ंडिंग राउंड') : r.id}</h2>
         <Tag value={r.status} />
       </div>
       <small>{compact ? r.id : date(r.start, hi) + ' – ' + date(r.end, hi)}</small>
+      {!compact && <span className="fundedLabel">{t('Confirmed / target', 'पुष्ट राशि / लक्ष्य')}</span>}
       <div className="progressLabel between">
         <div>
           <strong>{money(r.confirmed, !!(r.confirmed % 100))}</strong>{' '}
@@ -109,6 +110,10 @@ export function RoundCard({ r, compact = false }) {
           {t('View funding round', 'राउंड की जानकारी')}
           <ArrowRight size={17} />
         </a>
+      ) : ['Closed', 'Funded'].includes(r.status) ? (
+        <div className="closedRound">
+          {r.status === 'Funded' ? t('Target reached', 'लक्ष्य पूरा हुआ') : t('Round closed', 'राउंड बंद है')}
+        </div>
       ) : admin ? (
         <div className="actions">
           {!['Closed', 'Funded'].includes(r.status) && (

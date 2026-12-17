@@ -2,7 +2,7 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { api } from './server/api.js'
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  const env = loadEnv(mode, process.cwd(), ['VITE_', 'SUPERADMIN_EMAIL'])
   const mount = (server) => {
     server.middlewares.use(api(env))
   }
@@ -11,7 +11,16 @@ export default defineConfig(({ mode }) => {
     server: {
       host: 'localhost',
       fs: {
-        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.demo/**', '**/*serviceAccount*.json'],
+        deny: [
+          '.env',
+          '.env.*',
+          '*.{crt,pem}',
+          '**/.git/**',
+          '**/.demo/**',
+          '**/*serviceAccount*.json',
+          '**/*firebase-adminsdk*.json',
+          '**/PROJECT_CONTEXT.md',
+        ],
       },
       watch: { ignored: ['**/.demo/**'] },
     },

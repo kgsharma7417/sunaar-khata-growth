@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { calculator, month, paise, quote, status, illustration } from './finance.js'
 import { seed, change, view } from './ledger.js'
 import { localAccess } from './demoAccess.js'
+import { authorize, isSuperadmin } from './permissions.js'
 test('local registration, sign-out, sign-in and isolation from admin records', () => {
   const s = seed()
   const account = {
@@ -24,15 +25,28 @@ test('local registration, sign-out, sign-in and isolation from admin records', (
   localAccess(s, { ...account, type: 'signIn' })
   assert.equal(s.viewer, id)
 })
-test('Google identity comes from the server and does not grant admin rights', () => {
+test('verified personal email is the only owner in either storage mode', () => {
+  const email = 'owner@example.test'
+  const verified = { uid: 'owner', email, email_verified: true, firebase: { sign_in_provider: 'google.com' } }
+  assert.equal(isSuperadmin(verified, email.toUpperCase()), true)
+  assert.equal(isSuperadmin({ ...verified, firebase: { sign_in_provider: 'password' } }, email), true)
+  for (const identity of [
+    null,
+    { ...verified, email_verified: false },
+    { ...verified, email: 'other@example.test', admin: true },
+  ]) {
+    assert.equal(isSuperadmin(identity, email), false)
+    assert.throws(() => authorize({ type: 'load', admin: true }, identity, email), /denied/)
+  }
+  assert.equal(isSuperadmin(verified, ''), false)
+  assert.equal(isSuperadmin(verified, undefined), false)
+  assert.equal(isSuperadmin(verified, 'two@example.test,' + email), false)
+})
+test('sample and local email profiles are investor only', () => {
   const s = seed()
-  assert.throws(() => localAccess(s, { type: 'google' }), /login/)
-  assert.equal(localAccess(s, { type: 'google' }, 'test-user').canAdmin, false)
-  const id = s.viewer
-  localAccess(s, { type: 'logout' })
-  localAccess(s, { type: 'google' }, 'test-user')
-  assert.equal(s.viewer, id)
-  assert.equal(s.users.length, 3)
+  assert.equal(localAccess(s, { type: 'sample' }).canAdmin, false)
+  assert.equal(localAccess(s, { type: 'session' }).canAdmin, false)
+  assert.equal(authorize({ type: 'load' }, null, 'owner@example.test').canAdmin, false)
 })
 test('admin reserve forecast updates as withdrawals are completed', () => {
   const s = seed()

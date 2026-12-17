@@ -24,40 +24,40 @@ async function initAuth() {
   if (!app) throw Error('configuration')
   if (!auth) {
     sdk = await import('firebase/auth')
-    auth = sdk.getAuth(app)
-    if (!cloud) await sdk.setPersistence(auth, sdk.inMemoryPersistence)
+    auth = sdk.initializeAuth(app, {
+      persistence: sdk.browserSessionPersistence,
+      popupRedirectResolver: sdk.browserPopupRedirectResolver,
+    })
+    if (import.meta.env.MODE === 'integration' && app.options.projectId === 'demo-sunaar-khata')
+      sdk.connectAuthEmulator(auth, 'http://127.0.0.1:9198', { disableWarnings: true })
+    await auth.authStateReady()
   }
 }
 export async function watchAuth(cb) {
-  if (!cloud) {
-    cb((await api({ type: 'session' })).signedIn)
-    return
-  }
-  await initAuth()
-  sdk.onAuthStateChanged(auth, cb)
+  if (app) await initAuth()
+  if (cloud && !auth) throw Error('configuration')
+  if (auth?.currentUser) cb(true)
+  else cb(!cloud && (await api({ type: 'session' })).signedIn)
 }
 export async function googleAccess() {
   await initAuth()
   const provider = new sdk.GoogleAuthProvider()
   provider.setCustomParameters({ prompt: 'select_account' })
   await sdk.signInWithPopup(auth, provider)
-  if (!cloud) {
-    try {
-      await api({ type: 'google' })
-    } finally {
-      await sdk.signOut(auth)
-    }
-  }
 }
-export async function emailAccess(register, email, password, name) {
-  if (!cloud) return api({ type: register ? 'register' : 'signIn', email, password, name })
+export async function emailAccess(register, email, password, name, superadmin = false) {
+  if (!cloud && !superadmin) return api({ type: register ? 'register' : 'signIn', email, password, name })
+  await initAuth()
   if (register) {
     await sdk.createUserWithEmailAndPassword(auth, email, password)
     const user = await api({ type: 'load' })
     await api({ type: 'profile', revision: user.revision, name })
   } else await sdk.signInWithEmailAndPassword(auth, email, password)
 }
-export const logout = () => (cloud ? sdk.signOut(auth) : api({ type: 'logout' }))
+export async function logout() {
+  if (auth?.currentUser) await sdk.signOut(auth)
+  if (!cloud) await api({ type: 'logout' })
+}
 export const artwork =
   env.VITE_CLOUDINARY_CLOUD_NAME && env.VITE_CLOUDINARY_PUBLIC_ID
     ? 'https://res.cloudinary.com/' +
@@ -67,9 +67,20 @@ export const artwork =
     : '/coins.png'
 export async function api(data) {
   const headers = { 'Content-Type': 'application/json' }
-  if (auth?.currentUser) headers.Authorization = 'Bearer ' + (await auth.currentUser.getIdToken())
-  const r = await fetch('/api/demo', { method: 'POST', headers, body: JSON.stringify(data) })
-  const body = await r.json()
+  if (auth?.currentUser && data.type !== 'calculate')
+    headers.Authorization = 'Bearer ' + (await auth.currentUser.getIdToken())
+  let r, body
+  try {
+    r = await fetch('/api/demo', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(20000),
+    })
+    body = await r.json()
+  } catch {
+    throw Error('connection')
+  }
   if (!r.ok) throw Error(body.error)
   return body
 }

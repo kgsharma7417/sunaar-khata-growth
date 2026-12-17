@@ -1,98 +1,26 @@
-import { useState, useEffect } from 'react'
-import { ArrowRight, Plus, Download, ChevronRight, ArrowUpRight } from 'lucide-react'
+import { useState } from 'react'
+import {
+  ArrowRight,
+  Plus,
+  Download,
+  ArrowUpRight,
+  Info,
+  UserRound,
+  Users,
+  Clock3,
+  CircleCheck,
+  Wallet,
+  ArrowDownToLine,
+  ReceiptText,
+  ChevronDown,
+} from 'lucide-react'
 import { InvestmentTable, RoundCard } from './Dashboard'
-import { useUI, Tag, Transactions, Stats, Row, Empty, Demo, money, date } from './ui'
+import { useUI, Tag, Transactions, Row, Empty, money, date } from './ui'
 import { api } from './services'
 import Admin, { Investors, SearchBox, matches } from './Admin'
 
-export function Calculator() {
-  const { t } = useUI()
-  const [amount, setAmount] = useState('10000')
-  const [months, setMonths] = useState(12)
-  const [by, setBy] = useState('investor')
-  const [q, result] = useState()
-  useEffect(() => {
-    let valid = true
-    result(null)
-    const timer = setTimeout(
-      () =>
-        api({ type: 'calculate', amount, months, by })
-          .then((x) => valid && result(x))
-          .catch(() => valid && result(null)),
-      120,
-    )
-    return () => {
-      valid = false
-      clearTimeout(timer)
-    }
-  }, [amount, months, by])
-  return (
-    <>
-      <div className="cards">
-        <section className="card stack">
-          <h2>{t('Investment calculator', 'निवेश कैलकुलेटर')}</h2>
-          <label>
-            {t('Principal (₹)', 'मूलधन (₹)')}
-            <input
-              type="number"
-              min="2000"
-              step=".01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </label>
-          <label>
-            {t('Duration', 'अवधि')}
-            <select value={months} onChange={(e) => setMonths(+e.target.value)}>
-              {Array.from({ length: 13 }, (_, i) => (
-                <option key={i} value={i}>
-                  {i
-                    ? i + t(i === 1 ? ' month' : ' months', ' महीने')
-                    : t('Less than a month', 'एक महीने से कम')}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t('Initiated by', 'किसके अनुरोध पर')}
-            <select value={by} onChange={(e) => setBy(e.target.value)}>
-              <option value="investor">{t('Investor', 'निवेशक')}</option>
-              <option value="shop">Sunaar Khata</option>
-            </select>
-          </label>
-        </section>
-        <section className="card stack">
-          <h2>{t('Illustrative payout', 'भुगतान का उदाहरण')}</h2>
-          {!q ? (
-            <p>{t('Minimum ₹2,000. Use up to two decimals.', 'न्यूनतम ₹2,000। दो दशमलव तक राशि भरें।')}</p>
-          ) : q.rate === null ? (
-            <p>
-              {t(
-                'Shop settlement before one month is undecided.',
-                'एक महीने से पहले दुकान के निपटान का नियम तय नहीं है।',
-              )}
-            </p>
-          ) : (
-            <>
-              <Row label={t('Annual simple interest', 'वार्षिक साधारण ब्याज')}>{q.rate}%</Row>
-              <Row label={t('Estimated interest', 'अनुमानित ब्याज')}>
-                <span className="green">{money(q.interest, true)}</span>
-              </Row>
-              <h2 className="gold">{money(q.total, true)}</h2>
-            </>
-          )}
-          <p>
-            {t(
-              'Examples use proportional months. Demo records use elapsed days ÷ 365 before maturity.',
-              'उदाहरण महीनों के अनुपात पर हैं। डेमो में परिपक्वता से पहले वास्तविक दिन ÷ 365 का उपयोग है।',
-            )}
-          </p>
-        </section>
-      </div>
-      <Demo />
-    </>
-  )
-}
+import { Calculator } from './Calculator'
+export { Calculator }
 function Profile() {
   const {
     d: { profile: p },
@@ -109,17 +37,32 @@ function Profile() {
         run({ type: 'profile', ...Object.fromEntries(new FormData(e.currentTarget)) })
       }}
     >
-      <Demo />
-      <div className="cards">
+      <div className="between sectionTitle">
+        <div>
+          <h1>{t('Account details', 'खाते की जानकारी')}</h1>
+          <p>{t('Use fictional details for this demo.', 'इस डेमो में काल्पनिक जानकारी भरें।')}</p>
+        </div>
+      </div>
+      <div className="cards profiles">
         <section className="card stack">
-          <h2>{p.id}</h2>
+          <div className="cardTitle">
+            <span>
+              <UserRound />
+            </span>
+            <div>
+              <h2>{t('Personal information', 'व्यक्तिगत जानकारी')}</h2>
+              <small>
+                {t('Investor ID', 'निवेशक आईडी')} · {p.id}
+              </small>
+            </div>
+          </div>
           <label>
             {t('Full name', 'पूरा नाम')}
             <input name="name" required maxLength="60" defaultValue={p.name} />
           </label>
           {p.email && <Row label={t('Email', 'ईमेल')}>{p.email}</Row>}
           <Row label={t('Demo verification', 'डेमो सत्यापन')}>
-            {p.verified ? t('Reviewed', 'जाँच पूरी') : t('Pending', 'लंबित')}
+            <Tag value={p.verified ? 'Completed' : 'Pending'} />
           </Row>
           <p>
             {t(
@@ -129,10 +72,26 @@ function Profile() {
           </p>
         </section>
         <section className="card stack">
-          <h2>{t('Nominee', 'नॉमिनी')}</h2>
+          <div className="cardTitle">
+            <span>
+              <Users />
+            </span>
+            <div>
+              <h2>{t('Nominee', 'नॉमिनी')}</h2>
+              <small>{t('Optional', 'वैकल्पिक')}</small>
+            </div>
+          </div>
+          {!nominee && (
+            <p>
+              {t(
+                'Name a person for a future claim. Verification of documents and succession rules would apply.',
+                'भविष्य के दावे के लिए एक व्यक्ति चुनें। दस्तावेज़ और उत्तराधिकार के नियमों की जाँच लागू होगी।',
+              )}
+            </p>
+          )}
           <label>
             <input type="checkbox" checked={nominee} onChange={(e) => select(e.target.checked)} />
-            {t('Include a nominee', 'नॉमिनी रखें')}
+            {t('Add nominee details', 'नॉमिनी की जानकारी जोड़ें')}
           </label>
           {nominee && (
             <>
@@ -169,9 +128,18 @@ function Payments() {
   const { d, t, admin, tr, open, hi } = useUI()
   return (
     <section className="card">
-      <h2>{t('Payment reviews', 'भुगतान की जाँच')}</h2>
-      <SearchBox value={q} onChange={search} />
-      {!d.payments.some((p) => matches(p, q)) && <Empty />}
+      <div className="between adminTools">
+        <h2>{admin ? t('Payment reviews', 'भुगतान की जाँच') : t('My payment requests', 'मेरे भुगतान अनुरोध')}</h2>
+        {!!d.payments.length && <SearchBox value={q} onChange={search} />}
+      </div>
+      {!d.payments.length ? (
+        <div className="blankState">
+          <ReceiptText size={26} />
+          <span>{t('No payments submitted yet.', 'अभी तक कोई भुगतान दर्ज नहीं है।')}</span>
+        </div>
+      ) : (
+        !d.payments.some((p) => matches(p, q)) && <Empty />
+      )}
       {d.payments
         .filter((p) => matches(p, q))
         .map((p) => (
@@ -205,6 +173,7 @@ function Payments() {
 }
 function Withdrawals() {
   const [q, search] = useState('')
+  const [status, filter] = useState('all')
   const { d, t, tr, open, admin, hi } = useUI()
   const next = {
     Requested: 'Under review',
@@ -213,63 +182,138 @@ function Withdrawals() {
     Processing: 'Completed',
     Failed: 'Processing',
   }
+  const labels = {
+    Full: t('Full withdrawal', 'पूरी निकासी'),
+    Settlement: t('Shop settlement', 'दुकान से निपटान'),
+    Principal: t('Principal renewal', 'मूलधन नवीनीकरण'),
+    Total: t('Full renewal', 'पूर्ण नवीनीकरण'),
+  }
+  const results = d.requests.filter(
+    (w) =>
+      (status === 'all' || (status === 'completed') === (w.status === 'Completed')) &&
+      (matches(w, q) ||
+        labels[w.kind].toLowerCase().includes(q.trim().toLowerCase()) ||
+        tr(w.status).includes(q)),
+  )
+  const summary = [
+    [Clock3, t('In progress', 'प्रक्रिया में'), d.summary.pending],
+    [CircleCheck, t('Completed', 'पूरे हुए'), d.requests.length - d.summary.pending],
+    [Wallet, t('Total paid out', 'कुल भुगतान'), money(d.summary.cashPaid, true)],
+  ]
   return (
     <>
-      <div className="between">
-        <h2>{t('Withdrawals & renewals', 'निकासी और नवीनीकरण')}</h2>
+      <div className="between sectionTitle">
+        <div>
+          <h1>{t('Withdrawals & renewals', 'निकासी और नवीनीकरण')}</h1>
+          <p>
+            {t(
+              'Select one investment for a full withdrawal. Interest stops on the request date.',
+              'पूरी निकासी के लिए एक निवेश चुनें। अनुरोध की तारीख से ब्याज रुकता है।',
+            )}
+          </p>
+        </div>
         {!admin && (
           <button className="btn primary" onClick={() => open('choose')}>
-            <Plus size={16} />
+            <Plus size={17} />
             {t('New request', 'नया अनुरोध')}
           </button>
         )}
       </div>
-      <p className="notice">
-        {t(
-          'Full investments only. Estimated processing time is 2–7 days. Interest stops at request. Day type is pending.',
-          'केवल पूरा निवेश। प्रस्तावित प्रक्रिया 2–7 दिन। अनुरोध के बाद ब्याज रुकता है। दिन के प्रकार पर निर्णय बाकी है।',
-        )}
-      </p>
-      <section className="card">
-        <SearchBox value={q} onChange={search} />
-        {!d.requests.some((w) => matches(w, q)) && <Empty />}
-        {d.requests
-          .filter((w) => matches(w, q))
-          .map((w) => (
-            <div className="record between" key={w.id}>
-              <div>
-                <b>
-                  {w.id} · {w.investment} · {tr(w.kind)}
-                  {admin && ' · ' + w.owner}
-                </b>
-                <small>
-                  {date(w.date, hi)} · {tr(w.method)} · {w.rate}% · {t('Interest', 'ब्याज')}{' '}
-                  {money(w.interest, true)}
-                </small>
-                <small>
-                  {w.ref} {w.renewed}
-                </small>
-              </div>
-              <div className="actions">
-                <strong>{money(w.total, true)}</strong>
+      <div className="withdrawSummary">
+        {summary.map(([Icon, title, number]) => (
+          <section className="card cardTitle" key={title}>
+            <span>
+              <Icon />
+            </span>
+            <div>
+              <small>{title}</small>
+              <b>{number}</b>
+            </div>
+          </section>
+        ))}
+      </div>
+      <section className="card history">
+        <div className="between adminTools">
+          <h2>{t('Request history', 'अनुरोध इतिहास')}</h2>
+          <SearchBox value={q} onChange={search} label={t('Search requests', 'अनुरोध खोजें')} />
+        </div>
+        <div className="historyTabs">
+          {[
+            ['all', t('All', 'सभी')],
+            ['pending', t('In progress', 'प्रक्रिया में')],
+            ['completed', t('Completed', 'पूरे हुए')],
+          ].map(([key, label]) => (
+            <button key={key} aria-pressed={status === key} onClick={() => filter(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {!results.length && <p className="empty">{t('No matching requests', 'कोई अनुरोध नहीं मिला')}</p>}
+        {results.map((w) => (
+          <div className="withdrawEntry" key={w.id}>
+            <details>
+              <summary>
+                <div className="cardTitle">
+                  <span>
+                    <ArrowDownToLine size={20} />
+                  </span>
+                  <div>
+                    <b>{labels[w.kind]}</b>
+                    <small>
+                      {w.id} · {date(w.date, hi)}
+                    </small>
+                  </div>
+                </div>
+                <div className="withdrawAmount">
+                  <b>{money(w.total, true)}</b>
+                  <small>{tr(w.method)}</small>
+                </div>
                 <Tag value={w.status} />
-                {admin && next[w.status] && (
-                  <>
-                    <button className="btn" onClick={() => open('review', w, next[w.status])}>
-                      {tr(next[w.status])}
-                      <ArrowRight size={14} />
+                <ChevronDown size={18} />
+              </summary>
+              <div className="withdrawDetail">
+                <Row label={t('Investment ID', 'निवेश आईडी')}>{w.investment}</Row>
+                {admin && <Row label={t('Investor', 'निवेशक')}>{w.owner}</Row>}
+                <Row label={t('Principal', 'मूलधन')}>
+                  {money(d.items.find((i) => i.id === w.investment)?.amount, true)}
+                </Row>
+                <Row label={t('Interest', 'ब्याज') + ' · ' + w.rate + '%'}>{money(w.interest, true)}</Row>
+                {w.completed && <Row label={t('Completed on', 'पूरा हुआ')}>{date(w.completed, hi)}</Row>}
+                {w.ref && <Row label={t('Reference', 'संदर्भ')}>{w.ref}</Row>}
+                {w.renewed && <Row label={t('Renewed as', 'नया निवेश')}>{w.renewed}</Row>}
+                {d.events
+                  .filter((e) => e.ref === w.ref)
+                  .map((e) => (
+                    <button key={e.id} className="textLink" onClick={() => open('receipt', e)}>
+                      {t('View receipt', 'रसीद देखें')}
+                      <ArrowRight size={16} />
                     </button>
-                    {w.status === 'Processing' && (
-                      <button className="btn" onClick={() => open('review', w, 'Failed')}>
-                        {t('Mark failed', 'विफल')}
-                      </button>
-                    )}
-                  </>
+                  ))}
+              </div>
+            </details>
+            {admin && next[w.status] && (
+              <div className="actions">
+                <button className="btn" onClick={() => open('review', w, next[w.status])}>
+                  {w.status === 'Processing' ? t('Mark completed', 'भुगतान पूरा करें') : tr(next[w.status])}
+                  <ArrowRight size={14} />
+                </button>
+                {w.status === 'Processing' && (
+                  <button className="btn" onClick={() => open('review', w, 'Failed')}>
+                    {t('Mark failed', 'विफल')}
+                  </button>
                 )}
               </div>
-            </div>
-          ))}
+            )}
+          </div>
+        ))}
       </section>
+      <div className="hint">
+        <Info size={18} />
+        {t(
+          'Estimated processing time is 2–7 days. The choice of calendar or working days is still under review.',
+          'अनुमानित समय 2–7 दिन है। कैलेंडर दिन या कार्यदिवस का निर्णय बाकी है।',
+        )}
+      </div>
     </>
   )
 }
@@ -289,7 +333,13 @@ function Illustration() {
       onSubmit={async (e) => {
         e.preventDefault()
         try {
-          show(await api({ type: 'illustration', ...Object.fromEntries(new FormData(e.currentTarget)) }))
+          show(
+            await api({
+              type: 'illustration',
+              admin: true,
+              ...Object.fromEntries(new FormData(e.currentTarget)),
+            }),
+          )
         } catch {
           show(false)
         }
@@ -480,8 +530,16 @@ export default function Pages({ page }) {
     case 'rounds':
       return (
         <>
-          <div className="between">
-            <h2>{t('All rounds', 'सभी राउंड')}</h2>
+          <div className="between sectionTitle">
+            <div>
+              <h1>{t('Funding overview', 'फ़ंडिंग की स्थिति')}</h1>
+              <p>
+                {t(
+                  'Minimum ₹2,000 per investment. Only confirmed payments count toward the target.',
+                  'प्रति निवेश न्यूनतम ₹2,000। केवल पुष्ट भुगतान लक्ष्य में जुड़ते हैं।',
+                )}
+              </p>
+            </div>
             {admin && (
               <button className="btn primary" onClick={() => open('round')}>
                 <Plus size={16} />
@@ -489,18 +547,18 @@ export default function Pages({ page }) {
               </button>
             )}
           </div>
-          <Demo />
-          <div className="cards">
+          <div className="cards roundGrid">
             {d.rounds.map((r) => (
               <RoundCard key={r.id} r={r} />
             ))}
           </div>
-          <p className="muted">
+          <div className="hint">
+            <Info size={18} />
             {t(
-              'The remaining amount is the maximum per investment. Only verified payments count toward funding.',
-              'शेष राशि ही अधिकतम निवेश है। केवल सत्यापित भुगतान फ़ंडिंग में जुड़ते हैं।',
+              'The available balance is the most you can enter. This is a simulation. No real money is accepted.',
+              'आप अधिकतम शेष राशि दर्ज कर सकते हैं। यह डेमो है, वास्तविक भुगतान बंद हैं।',
             )}
-          </p>
+          </div>
           <Payments />
         </>
       )

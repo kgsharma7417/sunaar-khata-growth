@@ -1,31 +1,10 @@
-import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { check } from './finance.js'
 
 // Local simulation only. Each browser has its own test accounts and example ledger.
-export function localAccess(s, a, googleID) {
-  const current = () => ({ signedIn: !!s.viewer, canAdmin: s.viewer === 'SK-101' })
+export function localAccess(s, a) {
+  const current = () => ({ signedIn: !!s.viewer, canAdmin: false })
   if (a.type === 'session') return current()
-  if (a.type === 'google') {
-    check(!!googleID, 'login')
-    const key = createHash('sha256').update(googleID).digest('hex')
-    s.accountLinks ||= {}
-    if (!s.accountLinks[key]) {
-      const id = 'SK-' + (101 + s.users.length)
-      s.users.push({ id, name: 'Demo Investor', nominee: null, verified: false })
-      s.accountLinks[key] = id
-      s.revision++
-      s.audit.unshift({
-        id: s.revision,
-        date: s.date,
-        type: 'registration',
-        actor: id,
-        subject: id,
-        state: '',
-      })
-    }
-    s.viewer = s.accountLinks[key]
-    return current()
-  }
   if (a.type === 'sample' || a.type === 'logout') {
     s.viewer = a.type === 'sample' ? 'SK-101' : null
     return current()
