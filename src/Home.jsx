@@ -14,6 +14,8 @@ import { useUI } from './ui'
 import { Calculator, Support } from './Pages'
 import './home.css'
 
+const publicDemo = import.meta.env.MODE === 'pages'
+
 function Access({ onEnter, showAdmin, signup }) {
   const { t } = useUI()
   const [error, warn] = useState('')
@@ -71,17 +73,19 @@ function Access({ onEnter, showAdmin, signup }) {
       lock(false)
     }
   }
-  if (import.meta.env.MODE === 'pages')
+  if (publicDemo)
     return (
       <section className="card stack access">
-        <h2>{t('Private preview', 'निजी प्रीव्यू')}</h2>
+        <h2>{t('Website demo', 'वेबसाइट डेमो')}</h2>
         <p>
           {t(
             'Sign-in and dashboards are unavailable in this preview. You can try the calculator with sample amounts.',
             'इस प्रीव्यू में लॉगिन और डैशबोर्ड उपलब्ध नहीं हैं। आप उदाहरण की रकम से कैलकुलेटर आज़मा सकते हैं।',
           )}
         </p>
-        <a className="btn primary" href="#learn">{t('Try calculator', 'कैलकुलेटर खोलें')}</a>
+        <a className="btn primary" href="#learn">
+          {t('Try calculator', 'कैलकुलेटर खोलें')}
+        </a>
       </section>
     )
   return (
@@ -204,7 +208,11 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
               <Globe2 size={17} />
               {hi ? 'English' : 'हिन्दी'}
             </button>
-            {signed ? (
+            {publicDemo ? (
+              <a className="btn outline" href="#learn">
+                {t('Calculator', 'कैलकुलेटर')}
+              </a>
+            ) : signed ? (
               <button className="btn" onClick={signOut}>
                 {t('Log out', 'लॉग आउट')}
               </button>
@@ -229,7 +237,7 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
               <div className="introText">
                 <span className="demo">
                   <FlaskConical size={15} />
-                  {t('Private portal', 'निजी पोर्टल')}
+                  {publicDemo ? t('Demo only', 'केवल डेमो') : t('Private portal', 'निजी पोर्टल')}
                 </span>
                 <h1>
                   Sunaar Khata
@@ -243,7 +251,12 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
                   )}
                 </p>
                 <div className="actions">
-                  {signed ? (
+                  {publicDemo ? (
+                    <a className="btn primary" href="#learn">
+                      <Calc size={17} />
+                      {t('Try calculator', 'कैलकुलेटर खोलें')}
+                    </a>
+                  ) : signed ? (
                     <a className="btn primary" href="#dashboard">
                       {t('My dashboard', 'मेरा डैशबोर्ड')}
                       <ArrowRight size={18} />
@@ -255,12 +268,18 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
                       </a>
                     )
                   )}
-                  <a className="btn" href="#learn">
-                    <Calc size={17} />
-                    {t('Calculator', 'कैलकुलेटर')}
-                  </a>
+                  {publicDemo ? (
+                    <a className="btn" href="#faq">
+                      {t('FAQs', 'सवाल')}
+                    </a>
+                  ) : (
+                    <a className="btn" href="#learn">
+                      <Calc size={17} />
+                      {t('Calculator', 'कैलकुलेटर')}
+                    </a>
+                  )}
                 </div>
-                {!access && !signed && (
+                {!publicDemo && !access && !signed && (
                   <a className="textLink" href="#register">
                     {t('Create account', 'खाता बनाएँ')}
                     <ArrowUpRight size={15} />
