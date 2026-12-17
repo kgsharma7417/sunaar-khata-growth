@@ -11,9 +11,11 @@ const headers = {
   'Referrer-Policy': 'no-referrer',
 }
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), ['VITE_', 'SUPERADMIN_EMAIL', 'SUPERADMIN_UID'])
+  const env = loadEnv(mode, process.cwd(), ['VITE_', 'SUPERADMIN_EMAIL', 'SUPERADMIN_UID', 'GROWTH_BACKEND'])
   const mount = (server) => {
-    if (mode !== 'integration' && env.VITE_FIREBASE_DEMO === 'true') {
+    if (mode !== 'integration' && env.GROWTH_BACKEND === 'pages') {
+      server.config.logger.info('[Growth] Using the shared Cloudflare demo ledger.')
+    } else if (mode !== 'integration' && env.VITE_FIREBASE_DEMO === 'true') {
       const localKey = join(homedir(), '.sunaar-khata', 'firebase-admin.json')
       const explicitKey = process.env.GOOGLE_APPLICATION_CREDENTIALS
       if (!explicitKey && existsSync(localKey)) {
@@ -47,7 +49,9 @@ export default defineConfig(({ mode }) => {
           '**/.git/**',
           '**/.demo/**',
           '**/*.{log,sqlite,sqlite-wal,sqlite-shm,db,key}',
-          '**/server/{api,permissions,ledger}.js',
+          '**/server/{api,permissions,ledger,session}.js',
+          '**/functions/**',
+          '**/cloudflare/**',
           '**/scripts/**',
           '**/vite.config.js',
           '**/*serviceAccount*.json',

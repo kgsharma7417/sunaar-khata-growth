@@ -29,7 +29,11 @@ async function authenticated(env, req, integration) {
     emulator || env.VITE_FIREBASE_DEMO === 'true' || !!process.env.GOOGLE_APPLICATION_CREDENTIALS
   const auth = await getAuth(app)
     .verifyIdToken(token, verifyRevocation)
-    .catch(() => null)
+    .catch((error) => {
+      if (['app/invalid-credential', 'auth/invalid-credential', 'auth/internal-error'].includes(error.code))
+        throw new Error('configuration')
+      return null
+    })
   check(auth?.email && ['password', 'google.com'].includes(auth.firebase?.sign_in_provider), 'login')
   const owner = auth.uid === env.SUPERADMIN_UID?.trim()
   if (verifyRevocation && owner) {
@@ -123,6 +127,21 @@ export function api(env, integration = false) {
       const a = JSON.parse(raw)
       check(typeof a?.type === 'string')
       if (a.type === 'calculate') return res.end(JSON.stringify(calculator(a)))
+      if (!integration && env.GROWTH_BACKEND === 'pages') {
+        check(env.VITE_FIREBASE_PROJECT_ID === 'sunaar-khata-growth', 'configuration')
+        check(/^Bearer \S+$/.test(req.headers.authorization || ''), 'login')
+        // Only the fixed Pages API receives the ID token. Never forward cookies or follow redirects.
+        const upstream = await fetch('https://sunaar-khata-growth.pages.dev/api/demo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: req.headers.authorization },
+          body: raw,
+          redirect: 'error',
+          signal: AbortSignal.timeout(16000),
+        }).catch(() => null)
+        check(upstream?.headers.get('content-type')?.includes('application/json'), 'connection')
+        res.statusCode = upstream.status
+        return res.end(await upstream.text())
+      }
       const shared = env.VITE_FIREBASE_DEMO === 'true'
       const { app, auth } = await authenticated(env, req, integration)
       const rights = ownerAccess(a, auth, env)

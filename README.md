@@ -4,6 +4,11 @@ A bilingual React and JavaScript prototype. All money flows are simulations. Use
 
 ## Run locally
 
+Set `GROWTH_BACKEND=pages` in `.env.local` to share the deployed demo ledger at
+`sunaar-khata-growth.pages.dev`. Local actions will change the shared data.
+This setting takes precedence over `VITE_FIREBASE_DEMO` and requires no local
+service account. Leave it blank for an isolated SQLite or Firestore demo.
+
 Use Node 24 and npm. In the project folder run `npm ci`, copy `.env.example` to `.env.local` only if needed, set the Firebase web configuration and run `npm run dev`. Enable Google and Email/Password in your project's Firebase Authentication settings and authorize localhost.
 
 - [Investor sign in](http://localhost:5173/#login) and [registration](http://localhost:5173/#register) require Firebase Authentication. Accounts start with zero holdings.

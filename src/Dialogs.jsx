@@ -114,6 +114,7 @@ export default function Dialogs({ type, item: i, extra }) {
   const [kind, choose] = useState('Full')
   const [start, setStart] = useState(d.date)
   const [query, search] = useState('')
+  const [demoRef] = useState(() => 'DEMO-' + crypto.randomUUID().slice(0, 18).toUpperCase())
   const titles = {
     reroute: t('Change renewal round', 'नवीनीकरण राउंड बदलें'),
     choose: t('Select an investment', 'निवेश चुनें'),
@@ -137,7 +138,7 @@ export default function Dialogs({ type, item: i, extra }) {
   const ref = (
     <label>
       {t('Unique simulated reference', 'अलग डेमो संदर्भ')}
-      <input required name="ref" pattern="[A-Za-z0-9_\-]{4,45}" placeholder="DEMO-1001" />
+      <input required name="ref" pattern="[A-Za-z0-9_\-]{4,45}" defaultValue={demoRef} />
     </label>
   )
   const amount = (
@@ -351,10 +352,11 @@ export default function Dialogs({ type, item: i, extra }) {
           {amount}
           <Method />
           {ref}
+          <Row label={t('Annual simple interest at 12 months', '12 महीने पर वार्षिक साधारण ब्याज')}>12%</Row>
           <p>
             {t(
-              '12% annual simple interest at 12 months. The round limit is checked again at approval.',
-              '12 महीने पर 12% वार्षिक साधारण ब्याज। पुष्टि पर सीमा फिर जाँची जाएगी।',
+              'Demo only. No payment is needed. Keep the generated reference. The round limit is checked again at approval.',
+              'यह डेमो है। कोई भुगतान न करें। ऊपर दिया डेमो संदर्भ इस्तेमाल करें। मंज़ूरी के समय शेष सीमा फिर जाँची जाएगी।',
             )}
           </p>
           <label>
