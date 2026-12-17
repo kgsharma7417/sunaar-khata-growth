@@ -1,0 +1,21 @@
+name: Deploy Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.repository == 'kgsharma7417/sunaar-khata-growth'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Request a build of main
+        env:
+          DEPLOY_HOOK: ${{ secrets.GROWTH_PAGES_DEPLOY_HOOK }}
+        run: |
+          test -n "$DEPLOY_HOOK"
+          curl --fail --silent --show-error --max-time 40 --request POST --output /dev/null "$DEPLOY_HOOK"
