@@ -55,6 +55,16 @@ export function PaymentDetails({ payment: p, summary = false, review = false, on
         <small>
           {t('Investor', 'निवेशक')} · {investor} ({p.owner})
         </small>
+        {p.senderUpi && (
+          <small>
+            {t('From UPI', 'भेजने वाली UPI ID')} · {p.senderUpi}
+          </small>
+        )}
+        {p.senderLast4 && (
+          <small>
+            {t('From bank account', 'भेजने वाला खाता')} · •••• {p.senderLast4}
+          </small>
+        )}
         {p.proofId && <small className="gold">{t('Screenshot attached', 'स्क्रीनशॉट मिला')}</small>}
         {p.ref && (
           <>
@@ -83,6 +93,8 @@ export function PaymentDetails({ payment: p, summary = false, review = false, on
       {p.ref && <Row label={t('Paid by', 'पैसे देने वाले का नाम')}>{payer}</Row>}
       <Row label={t('Amount', 'रकम')}>{money(p.amount, true)}</Row>
       <Row label={t('Payment method', 'भुगतान का तरीका')}>{tr(p.method)}</Row>
+      {p.senderUpi && <Row label={t('Sender UPI ID', 'भेजने वाले की UPI ID')}>{p.senderUpi}</Row>}
+      {p.senderLast4 && <Row label={t('Sending account', 'भेजने वाला खाता')}>•••• {p.senderLast4}</Row>}
       {p.source && <Row label={t(...sourceLabels[p.method])}>{p.source}</Row>}
       {p.ref && <Row label={referenceLabel(p.method, t)}>{p.ref}</Row>}
       {p.recipient && <Payee recipient={p.recipient} />}

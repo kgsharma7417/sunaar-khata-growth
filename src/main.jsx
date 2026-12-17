@@ -57,6 +57,10 @@ const management = [
 ]
 const community = import.meta.env.VITE_COMMUNITY_URL
 const errors = {
+  sender: [
+    'Check your own UPI ID or the last four digits of the sending account.',
+    'अपनी UPI ID या पैसे भेजने वाले खाते के आखिरी 4 अंक जाँचें।',
+  ],
   image: [
     'Choose a clear JPG, PNG or WebP screenshot up to 10 MB.',
     'साफ़ JPG, PNG या WebP स्क्रीनशॉट चुनें। फ़ाइल 10 MB तक हो।',

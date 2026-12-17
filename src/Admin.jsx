@@ -174,9 +174,14 @@ function Queue() {
             </small>
             {!row.kind && (
               <small>
-                {row.proofId
-                  ? t('Screenshot attached', 'स्क्रीनशॉट मिला')
-                  : t('Paid by', 'पैसे देने वाले') + ' · ' + row.payer}
+                {[
+                  row.senderUpi,
+                  row.senderLast4 && '•••• ' + row.senderLast4,
+                  row.proofId && t('Screenshot attached', 'स्क्रीनशॉट मिला'),
+                  row.payer,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </small>
             )}
           </div>

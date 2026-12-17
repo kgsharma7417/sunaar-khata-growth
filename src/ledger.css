@@ -535,3 +535,29 @@ td small {
   width: 100%;
   min-width: 0;
 }
+
+.proofChoice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.proofChoice::before,
+.proofChoice::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.transferForm .proofPicker {
+  min-height: 74px;
+  padding: 8px;
+}
+.transferForm .proofPicker img {
+  height: 68px;
+}
+.paymentDetails .row strong,
+.paymentSummary small {
+  overflow-wrap: anywhere;
+}

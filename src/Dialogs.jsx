@@ -117,6 +117,7 @@ function Print() {
 export default function Dialogs({ type, item: i, extra }) {
   const { d, t, tr, hi, close, open, run, error, busy, admin } = useUI()
   const [destinationReady, ready] = useState(false)
+  const [sender, setSender] = useState('')
   const [image, setImage] = useState('')
   const [proofReady, setProofReady] = useState(false)
   const [kind, choose] = useState('Full')
@@ -293,7 +294,7 @@ export default function Dialogs({ type, item: i, extra }) {
       break
     case 'reportTransfer':
       action = { type, id: i.id }
-      body = <Transfer p={i} image={image} onChange={setImage} />
+      body = <Transfer p={i} image={image} onChange={setImage} sender={sender} setSender={setSender} />
       break
     case 'releaseHold':
     case 'release':
@@ -580,8 +581,10 @@ export default function Dialogs({ type, item: i, extra }) {
   }
   if (type === 'round') blocked = !destinationReady
   if (type === 'reportTransfer') {
-    action.image = image
-    blocked = !image
+    const value = sender.trim()
+    if (image) action.image = image
+    if (value) action.sender = i.method === 'UPI' ? value : value.slice(-4)
+    blocked = image === null || (!image && !value)
   }
   if (type === 'payment' && i.proofId && extra === 'Confirmed' && !proofReady) blocked = true
   return (
@@ -618,8 +621,8 @@ export default function Dialogs({ type, item: i, extra }) {
                   : t('Reserve & see payment details', 'रकम तय करें और खाता देखें')
                 : type === 'reportTransfer'
                   ? busy
-                    ? t('Uploading…', 'भेज रहे हैं…')
-                    : t('Send screenshot', 'स्क्रीनशॉट भेजें')
+                    ? t('Sending…', 'भेज रहे हैं…')
+                    : t('Submit for review', 'जाँच के लिए भेजें')
                   : type === 'payment'
                     ? extra === 'Confirmed'
                       ? t('Approve request', 'रिक्वेस्ट मंज़ूर करें')

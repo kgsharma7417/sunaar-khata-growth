@@ -18,6 +18,7 @@ const inputErrors = new Set([
   'amount',
   'payer',
   'image',
+  'sender',
   'duplicateImage',
   'reviewRequired',
   'reserved',

@@ -58,7 +58,9 @@ export function update(saved, action, auth, rights, live = false) {
   const result = processAction(s, action, auth, rights)
   if (action.type === 'image') return { readImage: result.position }
   const upload =
-    live && action.type === 'reportTransfer' ? { position: s.revision, image: action.image } : null
+    live && action.type === 'reportTransfer' && action.image
+      ? { position: s.revision, image: action.image }
+      : null
   const changed = !saved || prior !== s.revision
   return { result, state: changed ? s : null, upload }
 }

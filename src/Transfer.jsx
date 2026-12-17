@@ -84,7 +84,8 @@ function Reference({ name = 'ref' }) {
   )
 }
 
-export function Transfer({ p, image, onChange }) {
+export function Transfer({ p, image, onChange, sender, setSender }) {
+  const upi = p.method === 'UPI'
   const { t, tr } = useUI()
   return (
     <>
@@ -93,23 +94,45 @@ export function Transfer({ p, image, onChange }) {
       </Row>
       <p>
         {t(
-          'Use your own bank app to transfer this exact amount once. Check the payee name. If the name differs or the payment is pending, stop.',
-          'अपने बैंक ऐप से इतनी ही रकम एक बार भेजें। नाम अलग दिखे या भुगतान अटका हो तो पैसे दोबारा न भेजें।',
+          'Check the payee in your bank app. Send this amount once only.',
+          'बैंक ऐप में नाम मिलाकर इतनी ही रकम एक बार भेजें।',
         )}
       </p>
       <Payee recipient={p.recipient} />
       <h3>{t('After payment', 'पैसे भेजने के बाद')}</h3>
-      <p>
-        {t(
-          'Upload the successful payment screen showing the amount, name and UTR. Hide your balance and other personal details.',
-          'सफल भुगतान का स्क्रीनशॉट लगाएँ। रकम, नाम और UTR साफ़ दिखें। बैलेंस और बाकी निजी जानकारी छिपा लें।',
+      <p>{t('Choose either option or send both.', 'कोई एक जानकारी दें या दोनों भेजें।')}</p>
+      <label>
+        {upi
+          ? t('Your UPI ID', 'आपकी UPI ID जिससे पैसे भेजे')
+          : t('Last 4 digits of your bank account', 'अपने बैंक खाते के आखिरी 4 अंक')}
+        <input
+          id="sender"
+          type="text"
+          value={sender}
+          onChange={(e) => setSender(upi ? e.target.value : e.target.value.replace(/\s/g, ''))}
+          placeholder={upi ? 'name@bank' : '1234'}
+          inputMode={upi ? 'email' : 'numeric'}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={upi ? 165 : 22}
+          pattern={upi ? '[a-zA-Z0-9._\\-]{2,100}@[a-zA-Z0-9]{2,64}' : '(?:[0-9]{4}|[0-9]{6,22})'}
+          title={
+            upi
+              ? t('Enter your own UPI ID', 'अपनी UPI ID लिखें')
+              : t('Enter the last four digits', 'आखिरी 4 अंक भरें')
+          }
+        />
+        {!upi && sender.length > 4 && (
+          <small>{t('Only the last 4 digits will be sent.', 'सिर्फ़ आखिरी 4 अंक भेजे जाएँगे।')}</small>
         )}
-      </p>
+      </label>
+      <div className="proofChoice">{t('or', 'या')}</div>
       <ScreenshotInput image={image} onChange={onChange} />
       <small>
         {t(
-          'The admin will check the bank statement before approval.',
-          'एडमिन बैंक स्टेटमेंट जाँचने के बाद ही मंज़ूरी देंगे।',
+          'Show the payment amount and UTR. Hide your balance and unrelated details.',
+          'फ़ोटो में रकम और UTR दिखें। बैलेंस और बाकी निजी जानकारी छिपा लें।',
         )}
       </small>
     </>
@@ -124,7 +147,7 @@ export function Statement({ p, approve, onReady }) {
       {approve ? (
         <>
           <h3>{t('Match the incoming credit', 'बैंक में आई रकम मिलाएँ')}</h3>
-          {p.proofId && (
+          {!p.ref && (
             <label>
               {t('Payer name on statement', 'स्टेटमेंट में पैसे भेजने वाले का नाम')}
               <input required name="payer" maxLength="60" autoComplete="off" />

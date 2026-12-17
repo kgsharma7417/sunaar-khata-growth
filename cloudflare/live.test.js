@@ -71,7 +71,12 @@ async function opened() {
     checked: 'yes',
   }
   await assert.rejects(admin.act('round', { ...r, upi: '' }), /destination/)
-  await admin.act('round', r)
+  await admin.act('round', {
+    ...r,
+    account: '000987654321',
+    repeatAccount: '000987654321',
+    ifsc: 'ABCD0001234',
+  })
   await assert.rejects(a.act('submit', submit), /reviewRequired/)
   for (const user of [x, y]) await admin.act('verify', { user: user.profile.id, checked: 'yes' })
   return { admin, a, b }
@@ -163,3 +168,37 @@ test('Earlier pending transfers still require the existing UTR and keep their pa
   assert.equal(state.payments[0].payer, 'Original Sender')
   assert.equal(state.items[0].ref, confirm.statementRef)
 })
+
+for (const method of ['UPI', 'Bank transfer']) {
+  test(method + ' can be reviewed with sender details alone or with an image', async () => {
+    const { a, b, admin } = await opened()
+    const upi = method === 'UPI'
+    const sender = upi ? 'Payer@Bank' : '001122338899'
+    for (const both of [false, true]) {
+      const d = await a.act('submit', { ...submit, method, amount: '4000' })
+      const id = d.payments[0].id
+      for (const unsupported of ['invalid', 'store@example', 1234, upi ? '8899' : 'payer@bank']) {
+        await assert.rejects(a.act('reportTransfer', { id, sender: unsupported }), /sender/)
+      }
+      const data = await a.act('reportTransfer', { id, sender, ...(both ? { image: report.image } : {}) })
+      const payment = (await admin.load()).payments[0]
+      assert.equal(payment.status, 'Pending')
+      assert.equal(payment.senderUpi, upi ? 'payer@bank' : undefined)
+      assert.equal(payment.senderLast4, upi ? undefined : '8899')
+      assert.equal(!!payment.proofId, both)
+      assert.equal(data.payments[0].status, 'Pending')
+      if (!upi) assert.ok(!JSON.stringify(await admin.load()).includes(sender))
+      assert.deepEqual((await b.load()).payments, [])
+      if (!both) await assert.rejects(a.act('image', { id }), /denied/)
+      await assert.rejects(admin.act('payment', { ...confirm, id }), /statement/)
+      if (both) await assert.rejects(admin.act('payment', { ...confirm, id, credit: '4000' }), /duplicate/)
+      const result = await admin.act('payment', {
+        ...confirm,
+        id,
+        credit: '4000',
+        statementRef: both ? '012345678902' : confirm.statementRef,
+      })
+      assert.equal(result.payments[0].status, 'Confirmed')
+    }
+  })
+}

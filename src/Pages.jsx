@@ -190,7 +190,7 @@ function Payments() {
               <>
                 {!admin && (
                   <button className="btn primary" onClick={() => open('reportTransfer', p)}>
-                    {t('Continue payment', 'भुगतान / स्क्रीनशॉट')}
+                    {t('Continue payment', 'भुगतान की जानकारी दें')}
                   </button>
                 )}
                 <button className="btn" onClick={() => open(admin ? 'releaseHold' : 'release', p)}>
@@ -467,9 +467,18 @@ function Reports() {
   const download = () => {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(
-      new Blob([JSON.stringify({ unit: 'INR paise', date: d.date, rows }, null, 2)], {
-        type: 'application/json',
-      }),
+      new Blob(
+        [
+          JSON.stringify(
+            { unit: 'INR paise', date: d.date, rows },
+            (key, value) => (key === 'senderUpi' ? undefined : value),
+            2,
+          ),
+        ],
+        {
+          type: 'application/json',
+        },
+      ),
     )
     a.download = report + '.json'
     a.click()
@@ -656,8 +665,8 @@ export default function Pages({ page }) {
           <div className="hint">
             <Info size={18} />
             {t(
-              'Pay only to the account shown for your reservation. Once paid, upload the screenshot below.',
-              'रकम तय करने पर जो खाता दिखे, उसी में पैसे भेजें। फिर नीचे अपनी रिक्वेस्ट में स्क्रीनशॉट भेजें।',
+              'Pay only to the account shown for your reservation. After paying, submit your UPI ID, bank account ending or a screenshot.',
+              'रकम तय करने पर जो खाता दिखे, उसी में पैसे भेजें। फिर अपनी UPI ID, खाते के आखिरी 4 अंक या स्क्रीनशॉट भेजें।',
             )}
           </div>
           <Payments />

@@ -292,14 +292,32 @@ export function change(s, a, user, admin = false) {
       check(s.live && p?.status === 'Reserved' && (p.owner === user || (a.type === 'releaseHold' && admin)))
       subject = p.id
       if (a.type === 'reportTransfer') {
-        const digest = imageDigest(a.image)
-        check(
-          !s.payments.some((other) => other.proofDigest === digest && other.status !== 'Rejected'),
-          'duplicateImage',
-        )
+        check(a.sender === undefined || typeof a.sender === 'string', 'sender')
+        const sender = a.sender?.trim() || ''
+        check(sender || a.image !== undefined, 'image')
+        if (sender) {
+          if (p.method === 'UPI') {
+            check(
+              /^[a-z0-9._-]{2,100}@[a-z0-9]{2,64}$/i.test(sender) &&
+                sender.toLowerCase() !== p.recipient.upi.toLowerCase(),
+              'sender',
+            )
+            p.senderUpi = sender.toLowerCase()
+          } else {
+            check(p.method === 'Bank transfer' && /^(?:[0-9]{4}|[0-9]{6,22})$/.test(sender), 'sender')
+            p.senderLast4 = sender.slice(-4)
+          }
+        }
+        if (a.image !== undefined) {
+          const digest = imageDigest(a.image)
+          check(
+            !s.payments.some((other) => other.proofDigest === digest && other.status !== 'Rejected'),
+            'duplicateImage',
+          )
+          p.proofId = s.revision + 1
+          p.proofDigest = digest
+        }
         Object.assign(p, {
-          proofId: s.revision + 1,
-          proofDigest: digest,
           status: 'Pending',
           submittedAt: new Date().toISOString(),
         })
@@ -330,11 +348,11 @@ export function change(s, a, user, admin = false) {
         if (a.state === 'Confirmed') {
           check(
             typeof a.statementRef === 'string' &&
-              (p.proofId || a.statementRef.trim().toUpperCase() === p.ref) &&
+              (!p.ref || a.statementRef.trim().toUpperCase() === p.ref) &&
               paise(a.credit) === p.amount,
             'statement',
           )
-          if (p.proofId) {
+          if (!p.ref) {
             p.ref = reference(s, a.statementRef)
             p.payer = payerDetails({ payer: a.payer }).payer
           }

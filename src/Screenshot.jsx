@@ -46,7 +46,7 @@ export function ScreenshotInput({ image, onChange }) {
     if (!file) return
     const n = ++job.current
     event.target.value = ''
-    onChange('')
+    onChange(null)
     setStatus('working')
     try {
       const data = await prepare(file)
@@ -55,7 +55,10 @@ export function ScreenshotInput({ image, onChange }) {
         setStatus('')
       }
     } catch {
-      if (n === job.current) setStatus('error')
+      if (n === job.current) {
+        onChange('')
+        setStatus('error')
+      }
     }
   }
   return (
