@@ -1,7 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /growthDemo/{document=**} {
+    // growthDemo/accounts-v2 contains every investor's records.
+    // Both portals use /api/demo. Only the server accesses Firestore via the Admin SDK.
+    match /{document=**} {
       allow read, write: if false;
     }
   }

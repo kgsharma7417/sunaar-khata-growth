@@ -6,6 +6,7 @@ dist/
 *.log
 *serviceAccount*.json
 *firebase-adminsdk*.json
+firebase-admin.json
 PROJECT_CONTEXT.md
 .vercel/
 .firebase/

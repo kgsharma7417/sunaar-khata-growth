@@ -36,6 +36,7 @@ test('verified personal email is the only owner in either storage mode', () => {
 test('admin reads and changes require configured UID and verified email together', () => {
   const identity = {
     uid: 'abc',
+    auth_time: Math.floor(Date.now() / 1000),
     email: 'owner@example.test',
     email_verified: true,
     firebase: { sign_in_provider: 'google.com' },
@@ -52,6 +53,29 @@ test('admin reads and changes require configured UID and verified email together
       assert.throws(() => ownerAccess(action, user, env), /denied/)
     assert.throws(() => ownerAccess(action, identity, {}), /denied/)
   }
+})
+test('admin sign-in expires after 30 minutes even when the token is refreshed', () => {
+  const env = { SUPERADMIN_UID: 'abc', SUPERADMIN_EMAIL: 'owner@example.test' }
+  const now = 1800000000000
+  const owner = {
+    uid: 'abc',
+    email: env.SUPERADMIN_EMAIL,
+    email_verified: true,
+    iat: now / 1000,
+    firebase: { sign_in_provider: 'password' },
+  }
+  for (const type of ['load', 'payment', 'illustration']) {
+    const action = { type, admin: true }
+    const access = (auth_time) => ownerAccess(action, { ...owner, auth_time }, env, now)
+    assert.equal(access(now / 1000 - 1799).expiresAt, now + 1000)
+    for (const timestamp of [undefined, 'invalid', now / 1000 - 1800, now / 1000 + 120])
+      assert.throws(() => access(timestamp), /login/)
+  }
+})
+test('unknown operations, invalid role flags and simulated clock changes are denied', () => {
+  const investor = { uid: 'user', email: 'user@example.test' }
+  for (const action of [{ type: 'unknown' }, { type: 'load', admin: 'false' }, { type: 'clock' }])
+    assert.throws(() => ownerAccess(action, investor, {}), /denied/)
 })
 test('admin reserve forecast updates as withdrawals are completed', () => {
   const s = seed()

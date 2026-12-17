@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "smoke": "node scripts/smoke.mjs",
+    "test:rules": "firebase emulators:exec --project demo-sunaar-khata --config firebase.test.json --only firestore \"node scripts/firestore-rules.mjs\"",
     "test:firebase": "firebase emulators:exec --project demo-sunaar-khata --config firebase.test.json --only auth,firestore \"node scripts/integration.mjs\""
   },
   "type": "module",
@@ -15,6 +16,7 @@
     "@fontsource-variable/manrope": "^5.2.8",
     "firebase": "^12.13.0",
     "firebase-admin": "^13.6.0",
+    "jose": "^6.3.1",
     "lucide-react": "^0.577.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"

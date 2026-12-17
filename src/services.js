@@ -33,8 +33,9 @@ async function initAuth() {
   }
 }
 export async function watchAuth(cb) {
-  if (app) await initAuth()
-  cb(!!auth?.currentUser)
+  if (!app) return cb(false)
+  await initAuth()
+  return sdk.onAuthStateChanged(auth, (user) => cb(user?.uid || false))
 }
 export async function googleAccess() {
   await initAuth()
@@ -62,12 +63,23 @@ export const artwork =
     : '/coins.png'
 export async function api(data) {
   const headers = { 'Content-Type': 'application/json' }
-  if (auth?.currentUser && data.type !== 'calculate')
-    headers.Authorization = 'Bearer ' + (await auth.currentUser.getIdToken())
+  const user = auth?.currentUser
+  if (data.type !== 'calculate') {
+    if (!user) throw Error('login')
+    try {
+      headers.Authorization = 'Bearer ' + (await user.getIdToken())
+    } catch (error) {
+      if (error.code === 'auth/network-request-failed') throw Error('connection')
+      throw Error('login')
+    }
+    if (user !== auth.currentUser) throw Error('login')
+  }
   let r, body
   try {
     r = await fetch('/api/demo', {
       method: 'POST',
+      redirect: 'error',
+      cache: 'no-store',
       headers,
       body: JSON.stringify(data),
       signal: AbortSignal.timeout(20000),

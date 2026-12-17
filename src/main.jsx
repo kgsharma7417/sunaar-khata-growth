@@ -99,7 +99,7 @@ function App() {
   const [session, login] = useState(null)
   const publicPage = ['home', 'learn', 'faq', 'terms', 'login', 'register'].includes(page)
   const [notice, flash] = useState(false)
-  const [seen, mark] = useState(Number(localStorage.getItem('seen') ?? -1))
+  const [seen, mark] = useState(-1)
   const [popover, drop] = useState('')
   const seq = useRef(0)
   const [syncFailed, setSyncFailed] = useState(false)
@@ -119,11 +119,34 @@ function App() {
     show({ type, item, extra, revision: d.revision })
     if (type === 'alerts') {
       mark(d.revision)
-      localStorage.setItem('seen', d.revision)
     }
   }
   const fail = (e) =>
     warn(t(...(errors[e.message] || ['Check the details and try again.', 'जानकारी जाँच कर फिर कोशिश करें।'])))
+  function clearPrivateData() {
+    ++seq.current
+    setData(null)
+    show(null)
+    drop('')
+    toggle(false)
+    flash(false)
+    announce('')
+    mark(-1)
+    setHidden(false)
+    setSyncFailed(false)
+    restrict(false)
+    lock(false)
+  }
+  function sessionError(reason) {
+    clearPrivateData()
+    if (reason === 'denied') {
+      restrict(true)
+      return
+    }
+    login(false)
+    warn(t('Your session expired. Sign in again.', 'सत्र समाप्त हो गया। दोबारा लॉगिन करें।'))
+    logout().catch(() => {})
+  }
   async function run(action) {
     const n = ++seq.current
     warn('')
@@ -131,7 +154,7 @@ function App() {
     try {
       const result = await api({
         admin,
-        viewer: d?.profile.id,
+        viewer: d?.admin === admin ? d.profile.id : undefined,
         revision: dialog?.revision ?? d?.revision,
         ...action,
       })
@@ -163,20 +186,7 @@ function App() {
         fail(e)
         return
       }
-      if (e.message === 'login') {
-        await logout().catch(() => {})
-        login(false)
-        setData(null)
-        close()
-        warn(t('Your session could not be verified. Sign in again.', 'लॉगिन सत्यापित नहीं हुआ। फिर से लॉगिन करें।'))
-        return
-      }
-      if (e.message === 'denied') {
-        setData(null)
-        close()
-        restrict(true)
-        return
-      }
+      if (['login', 'denied'].includes(e.message)) return sessionError(e.message)
       if (action.type === 'load') {
         warn(t('Could not refresh the records. Please try again.', 'रिकॉर्ड अपडेट नहीं हो पाए। फिर से कोशिश करें।'))
       } else fail(e)
@@ -185,13 +195,9 @@ function App() {
     }
   }
   useEffect(() => {
-    watchAuth((x) => {
-      login(x || false)
-      if (!x) {
-        setData(null)
-        drop('')
-        close()
-      }
+    const subscription = watchAuth((uid) => {
+      clearPrivateData()
+      login(uid)
     }).catch(() => warn('Cannot connect. Check the demo server and Firebase configuration.'))
     const move = () => {
       flash(false)
@@ -211,14 +217,28 @@ function App() {
     window.addEventListener('hashchange', move)
     window.addEventListener('keydown', esc)
     return () => {
+      subscription.then((unsubscribe) => unsubscribe?.())
       window.removeEventListener('hashchange', move)
       window.removeEventListener('keydown', esc)
     }
   }, [])
   useEffect(() => {
+    if (!d?.admin) return
+    const expired = () => {
+      if (Date.now() >= d.expiresAt) sessionError('login')
+    }
+    const timer = setTimeout(expired, Math.max(0, d.expiresAt - Date.now()))
+    document.addEventListener('visibilitychange', expired)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', expired)
+    }
+  }, [d?.expiresAt])
+  useEffect(() => {
     if (session && !publicPage) run({ type: 'load' })
     else {
       ++seq.current
+      setData(null)
       lock(false)
     }
   }, [session, page])
@@ -239,7 +259,7 @@ function App() {
         else if (!result.unchanged) setData(result)
       } catch (e) {
         if (alive && version === seq.current) {
-          if (['login', 'denied'].includes(e.message)) run({ type: 'load' })
+          if (['login', 'denied'].includes(e.message)) sessionError(e.message)
           else setSyncFailed(true)
         }
       } finally {
@@ -273,7 +293,6 @@ function App() {
   }
   async function enter(target) {
     restrict(false)
-    login(true)
     location.hash = target
   }
   async function signOut() {
@@ -287,13 +306,8 @@ function App() {
       return false
     }
     login(false)
-    setData(null)
+    clearPrivateData()
     close()
-    drop('')
-    toggle(false)
-    setHidden(false)
-    restrict(false)
-    lock(false)
     location.hash = 'home'
     return true
   }

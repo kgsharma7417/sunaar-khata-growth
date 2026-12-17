@@ -28,6 +28,51 @@ const store = getFirestore(app)
 
 const browser = await chromium.launch({ channel: 'chrome' })
 const errors = []
+async function checkIsolation(port, firstEmail, secondEmail) {
+  // Use only identities from the local Auth emulator and a fresh, in-memory demo ledger.
+  const authResponse = await fetch(
+    'http://127.0.0.1:9198/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=test-only',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: secondEmail, password, returnSecureToken: true }),
+    },
+  )
+  assert.ok(authResponse.ok)
+  const { idToken, localId } = await authResponse.json()
+  const endpoint = 'http://127.0.0.1:' + port + '/api/demo'
+  async function request(action, expected, headers = {}) {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken, ...headers },
+      body: JSON.stringify(action),
+    })
+    assert.equal(response.status, expected, action.type)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    const data = await response.json()
+    if (!response.ok) assert.deepEqual(Object.keys(data), ['error'])
+    return data
+  }
+  const load = { type: 'load' }
+  const data = await request(load, 200)
+  assert.equal(data.profile.email, secondEmail)
+  assert.equal(data.admin, false)
+  for (const key of ['items', 'events', 'payments', 'requests']) assert.deepEqual(data[key], [])
+  for (const key of ['tracking', 'users', 'reserves', 'reserveBalance', 'audit', 'accounts'])
+    assert.ok(!Object.hasOwn(data, key))
+  for (const value of [firstEmail, 'TEST-1001', 'WD-1001', owner])
+    assert.ok(!JSON.stringify(data).includes(value))
+  await request(load, 401, { Authorization: '' })
+  await request(load, 403, { Origin: 'https://example.test' })
+  await request({ ...load, viewer: 'SK-101' }, 403)
+  await request({ type: 'profile', name: 'Other', viewer: 'SK-101', revision: data.revision }, 403)
+  for (const type of ['load', 'round', 'payment', 'review', 'verify', 'reserve', 'illustration'])
+    await request({ type, admin: true }, 403)
+  await request({ type: 'payment', admin: false }, 403)
+  await auth.updateUser(localId, { disabled: true })
+  await request(load, 401)
+  console.log('Two-investor isolation, admin authorization and disabled account checks passed')
+}
 async function exercise(cloud) {
   process.env.VITE_FIREBASE_DEMO = String(cloud)
   const port = cloud ? 5297 : 5298
@@ -160,6 +205,18 @@ async function exercise(cloud) {
       await go(user, key)
       assert.ok(await user.evaluate(() => document.documentElement.scrollWidth <= innerWidth), key)
     }
+    await user.locator('.lang').click()
+    await user.locator('.person').click()
+    await click(user, 'Log out')
+    await user.locator('.siteHeader').waitFor()
+    const secondEmail = randomUUID() + '@example.test'
+    await access(user, 'register', secondEmail)
+    await user.locator('.portfolio').waitFor()
+    assert.equal(await user.locator('.portfolio h1').innerText(), '₹0')
+    assert.equal(await user.locator('.transactions .txn').count(), 0)
+    await checkIsolation(port, email, secondEmail)
+    await user.getByText('Welcome back', { exact: true }).waitFor()
+    assert.equal(await user.locator('.portfolio').count(), 0)
     console.log(cloud ? 'Firestore passed' : 'SQLite passed')
   } catch (e) {
     console.error(

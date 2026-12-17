@@ -14,8 +14,6 @@ import { useUI } from './ui'
 import { Calculator, Support } from './Pages'
 import './home.css'
 
-const publicDemo = import.meta.env.MODE === 'pages'
-
 function Access({ onEnter, showAdmin, signup }) {
   const { t } = useUI()
   const [error, warn] = useState('')
@@ -35,8 +33,8 @@ function Access({ onEnter, showAdmin, signup }) {
       else if (e.code === 'auth/unauthorized-domain')
         warn(
           t(
-            'Add localhost to Firebase Authentication authorized domains.',
-            'Firebase Authentication में localhost को अधिकृत डोमेन में जोड़ें।',
+            'Google sign-in is unavailable on this domain. Try email sign-in.',
+            'इस डोमेन पर Google लॉगिन उपलब्ध नहीं है। ईमेल से लॉगिन करें।',
           ),
         )
       else
@@ -73,21 +71,6 @@ function Access({ onEnter, showAdmin, signup }) {
       lock(false)
     }
   }
-  if (publicDemo)
-    return (
-      <section className="card stack access">
-        <h2>{t('Website demo', 'वेबसाइट डेमो')}</h2>
-        <p>
-          {t(
-            'Sign-in and dashboards are unavailable in this preview. You can try the calculator with sample amounts.',
-            'इस प्रीव्यू में लॉगिन और डैशबोर्ड उपलब्ध नहीं हैं। आप उदाहरण की रकम से कैलकुलेटर आज़मा सकते हैं।',
-          )}
-        </p>
-        <a className="btn primary" href="#learn">
-          {t('Try calculator', 'कैलकुलेटर खोलें')}
-        </a>
-      </section>
-    )
   return (
     <form className="card stack access" onSubmit={submit}>
       <h2>
@@ -173,6 +156,11 @@ function Access({ onEnter, showAdmin, signup }) {
             : t('New here? Create account', 'नया खाता बनाएँ')}
         </a>
       )}
+      {!signup && (
+        <a className="textLink" href={showAdmin ? '#login' : '#admin'}>
+          {showAdmin ? t('Investor sign in', 'निवेशक लॉगिन') : t('Admin sign in', 'एडमिन लॉगिन')}
+        </a>
+      )}
     </form>
   )
 }
@@ -208,11 +196,7 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
               <Globe2 size={17} />
               {hi ? 'English' : 'हिन्दी'}
             </button>
-            {publicDemo ? (
-              <a className="btn outline" href="#learn">
-                {t('Calculator', 'कैलकुलेटर')}
-              </a>
-            ) : signed ? (
+            {signed ? (
               <button className="btn" onClick={signOut}>
                 {t('Log out', 'लॉग आउट')}
               </button>
@@ -237,7 +221,7 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
               <div className="introText">
                 <span className="demo">
                   <FlaskConical size={15} />
-                  {publicDemo ? t('Demo only', 'केवल डेमो') : t('Private portal', 'निजी पोर्टल')}
+                  {t('Demo only', 'केवल डेमो')}
                 </span>
                 <h1>
                   Sunaar Khata
@@ -251,12 +235,7 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
                   )}
                 </p>
                 <div className="actions">
-                  {publicDemo ? (
-                    <a className="btn primary" href="#learn">
-                      <Calc size={17} />
-                      {t('Try calculator', 'कैलकुलेटर खोलें')}
-                    </a>
-                  ) : signed ? (
+                  {signed ? (
                     <a className="btn primary" href="#dashboard">
                       {t('My dashboard', 'मेरा डैशबोर्ड')}
                       <ArrowRight size={18} />
@@ -268,18 +247,12 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
                       </a>
                     )
                   )}
-                  {publicDemo ? (
-                    <a className="btn" href="#faq">
-                      {t('FAQs', 'सवाल')}
-                    </a>
-                  ) : (
-                    <a className="btn" href="#learn">
-                      <Calc size={17} />
-                      {t('Calculator', 'कैलकुलेटर')}
-                    </a>
-                  )}
+                  <a className="btn" href="#learn">
+                    <Calc size={17} />
+                    {t('Calculator', 'कैलकुलेटर')}
+                  </a>
                 </div>
-                {!publicDemo && !access && !signed && (
+                {!access && !signed && (
                   <a className="textLink" href="#register">
                     {t('Create account', 'खाता बनाएँ')}
                     <ArrowUpRight size={15} />
