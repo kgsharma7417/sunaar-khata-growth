@@ -80,6 +80,18 @@ function Portfolio() {
 }
 export function RoundCard({ r, compact = false }) {
   const { t, hi, open, admin } = useUI()
+  if (!r)
+    return (
+      <section className="card stack">
+        <h2>{t('Funding rounds', 'फ़ंडिंग राउंड')}</h2>
+        <p>{t('No rounds yet. New rounds will appear here.', 'अभी कोई राउंड नहीं है। नए राउंड यहाँ दिखेंगे।')}</p>
+        {admin && (
+          <button className="btn" onClick={() => open('round')}>
+            {t('Create round', 'राउंड बनाएँ')}
+          </button>
+        )}
+      </section>
+    )
   const pct = Math.min(100, Math.floor((r.confirmed * 100) / r.target))
   return (
     <section className={'card funding ' + (r.status === 'Open' ? 'openRound' : '')}>

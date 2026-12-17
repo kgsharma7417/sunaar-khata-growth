@@ -384,8 +384,8 @@ function Illustration() {
   const { t } = useUI()
   const [result, show] = useState(null)
   const fields = [
-    ['capital', t('Total principal', 'कुल मूलधन'), 200000],
-    ['deployed', t('Capital deployed', 'कारोबार में लगी राशि'), 200000],
+    ['capital', t('Total principal', 'कुल मूलधन'), 0],
+    ['deployed', t('Capital deployed', 'कारोबार में लगी राशि'), 0],
     ['expenses', t('Operating costs', 'संचालन खर्च'), 0],
     ['losses', t('Losses', 'नुकसान'), 0],
   ]
@@ -464,7 +464,10 @@ function Reports() {
   }
   return (
     <>
-      <Illustration />
+      <details>
+        <summary>{t('Profit calculator', 'लाभ कैलकुलेटर')}</summary>
+        <Illustration />
+      </details>
       <section className="card stack">
         <h2>{t('Financial reports', 'वित्तीय रिपोर्ट')}</h2>
         <select aria-label="Report" value={report} onChange={(e) => choose(e.target.value)}>
@@ -614,6 +617,11 @@ export default function Pages({ page }) {
               </button>
             )}
           </div>
+          {!d.rounds.length && (
+            <section className="card">
+              <Empty />
+            </section>
+          )}
           <div className="cards roundGrid">
             {d.rounds.map((r) => (
               <RoundCard key={r.id} r={r} />

@@ -114,7 +114,6 @@ export default function Dialogs({ type, item: i, extra }) {
   const [kind, choose] = useState('Full')
   const [start, setStart] = useState(d.date)
   const [query, search] = useState('')
-  const nextDate = new Date(Date.parse(d.date) + 86400000).toISOString().slice(0, 10)
   const titles = {
     reroute: t('Change renewal round', 'नवीनीकरण राउंड बदलें'),
     choose: t('Select an investment', 'निवेश चुनें'),
@@ -129,7 +128,6 @@ export default function Dialogs({ type, item: i, extra }) {
     review: t('Review request', 'अनुरोध जाँचें'),
     payment: t('Payment review', 'भुगतान जाँच'),
     receipt: t('Transaction receipt', 'लेनदेन रसीद'),
-    clock: t('Advance demo date', 'डेमो तारीख आगे बढ़ाएँ'),
     reserve: t('Record available reserve', 'उपलब्ध रिज़र्व दर्ज करें'),
     history: i?.name,
   }
@@ -183,6 +181,10 @@ export default function Dialogs({ type, item: i, extra }) {
     case 'alerts':
       body = (
         <div className="stack">
+          {!d.rounds.some((r) => r.status === 'Open') &&
+            !d.payments.length &&
+            !d.requests.length &&
+            !d.events.length && <Empty />}
           {d.rounds
             .filter((r) => r.status === 'Open')
             .map((r) => (
@@ -302,25 +304,11 @@ export default function Dialogs({ type, item: i, extra }) {
       action = { type: 'state', round: i.id, state: extra }
       body = <Row label={i.id}>{tr(extra)}</Row>
       break
-    case 'clock':
-      action = { type }
-      body = (
-        <>
-          <p>
-            {t(
-              'Choose a later date to test maturities. This demo clock only moves forward.',
-              'परिपक्वता जाँचने के लिए आगे की तारीख चुनें। यह घड़ी केवल आगे बढ़ती है।',
-            )}
-          </p>
-          {day('date', t('New date', 'नई तारीख'), nextDate)}
-        </>
-      )
-      break
     case 'reserve':
       action = { type }
       body = (
         <>
-          <Row label={t('Current balance', 'वर्तमान शेष')}>{money(d.reserves[0].amount, true)}</Row>
+          <Row label={t('Current balance', 'वर्तमान शेष')}>{money(d.reserveBalance, true)}</Row>
           {amount}
         </>
       )
@@ -341,7 +329,7 @@ export default function Dialogs({ type, item: i, extra }) {
                 )}
                 {extra === 'Completed' && i.cash > 0 && (
                   <Row label={t('Reserve after payout', 'भुगतान के बाद रिज़र्व')}>
-                    {money(d.reserves[0].amount - i.cash, true)}
+                    {money(d.reserveBalance - i.cash, true)}
                   </Row>
                 )}
               </>

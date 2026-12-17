@@ -9,7 +9,7 @@ import {
   Calculator as Calc,
   FlaskConical,
 } from 'lucide-react'
-import { app, artwork, cloud, emailAccess, googleAccess } from './services'
+import { app, artwork, emailAccess, googleAccess } from './services'
 import { useUI } from './ui'
 import { Calculator, Support } from './Pages'
 import './home.css'
@@ -54,19 +54,18 @@ function Access({ onEnter, showAdmin, signup }) {
     warn('')
     lock(true)
     try {
-      await emailAccess(
-        signup,
-        form.get('email').trim(),
-        form.get('password'),
-        form.get('name')?.trim(),
-        showAdmin,
-      )
+      await emailAccess(signup, form.get('email').trim(), form.get('password'), form.get('name')?.trim())
       await onEnter(showAdmin ? 'admin' : 'dashboard')
     } catch (e) {
       warn(
-        e.message === 'exists' || e.code === 'auth/email-already-in-use'
-          ? t('Email already registered. Please sign in.', 'ईमेल पहले से दर्ज है। लॉगिन करें।')
-          : t('Check your email and password and try again.', 'ईमेल और पासवर्ड जाँचें।'),
+        e.code === 'auth/operation-not-allowed'
+          ? t(
+              'Email login is disabled in Firebase. Use Google sign-in.',
+              'Firebase में ईमेल लॉगिन बंद है। Google से लॉगिन करें।',
+            )
+          : e.code === 'auth/email-already-in-use'
+            ? t('Email already registered. Please sign in.', 'ईमेल पहले से दर्ज है। लॉगिन करें।')
+            : t('Check your email and password and try again.', 'ईमेल और पासवर्ड जाँचें।'),
       )
     } finally {
       lock(false)
@@ -76,7 +75,7 @@ function Access({ onEnter, showAdmin, signup }) {
     <form className="card stack access" onSubmit={submit}>
       <h2>
         {signup
-          ? t('Create a test account', 'टेस्ट खाता बनाएँ')
+          ? t('Create account', 'खाता बनाएँ')
           : showAdmin
             ? t('Superadmin sign in', 'सुपरएडमिन लॉगिन')
             : t('Welcome back', 'फिर से स्वागत है')}
@@ -107,15 +106,10 @@ function Access({ onEnter, showAdmin, signup }) {
       <p>
         {showAdmin
           ? t(
-              'Use the verified owner account with Google or Firebase email and password.',
-              'मालिक के सत्यापित खाते से Google या Firebase ईमेल और पासवर्ड से लॉगिन करें।',
+              'Only the verified owner can enter. Use Google for first sign-in.',
+              'केवल सत्यापित मालिक के लिए। पहली बार Google से लॉगिन करें।',
             )
-          : cloud
-            ? t('Use your Firebase test account.', 'अपना Firebase टेस्ट खाता इस्तेमाल करें।')
-            : t(
-                'Use fictional details and a test password. Accounts stay in this browser’s demo.',
-                'काल्पनिक ईमेल और टेस्ट पासवर्ड भरें। खाता इसी ब्राउज़र के डेमो में रहेगा।',
-              )}
+          : t('Sign in with Firebase to see your records.', 'अपने रिकॉर्ड देखने के लिए Firebase से लॉगिन करें।')}
       </p>
       {signup && (
         <label>
@@ -159,7 +153,7 @@ function Access({ onEnter, showAdmin, signup }) {
         <a className="textLink" href={signup ? '#login' : '#register'}>
           {signup
             ? t('Already registered? Sign in', 'खाता है? लॉगिन करें')
-            : t('New here? Create a test account', 'नया टेस्ट खाता बनाएँ')}
+            : t('New here? Create account', 'नया खाता बनाएँ')}
         </a>
       )}
     </form>
@@ -169,9 +163,7 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
   const { hi, t, error, busy } = useUI()
   const signed = !!session
   const access = !signed && !['home', 'learn', 'faq', 'terms'].includes(page)
-  const enterSample = async (target) => {
-    await enter(target, true)
-  }
+
   return (
     <div className="site">
       <div className="topline">
@@ -224,7 +216,7 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
               <div className="introText">
                 <span className="demo">
                   <FlaskConical size={15} />
-                  {t('Internal demo', 'आंतरिक डेमो')}
+                  {t('Private portal', 'निजी पोर्टल')}
                 </span>
                 <h1>
                   Sunaar Khata
@@ -243,15 +235,10 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
                       {t('My dashboard', 'मेरा डैशबोर्ड')}
                       <ArrowRight size={18} />
                     </a>
-                  ) : !cloud ? (
-                    <button disabled={busy} className="btn primary" onClick={() => enterSample('dashboard')}>
-                      {t('Explore investor demo', 'निवेशक डेमो देखें')}
-                      <ArrowRight size={18} />
-                    </button>
                   ) : (
                     !access && (
                       <a className="btn primary" href="#login">
-                        {t('Test login', 'टेस्ट लॉगिन')}
+                        {t('Sign in with email or Google', 'ईमेल या Google से लॉगिन करें')}
                       </a>
                     )
                   )}
@@ -262,7 +249,7 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
                 </div>
                 {!access && !signed && (
                   <a className="textLink" href="#register">
-                    {t('Create a test account', 'टेस्ट खाता बनाएँ')}
+                    {t('Create account', 'खाता बनाएँ')}
                     <ArrowUpRight size={15} />
                   </a>
                 )}

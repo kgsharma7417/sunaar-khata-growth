@@ -136,6 +136,10 @@ function App() {
         ...action,
       })
       if (n !== seq.current) return
+      if (result.redirect) {
+        location.hash = result.redirect
+        return
+      }
       setData(result)
       setSyncFailed(false)
       if (action.type !== 'load') {
@@ -164,9 +168,10 @@ function App() {
         login(false)
         setData(null)
         close()
+        warn(t('Your session could not be verified. Sign in again.', 'लॉगिन सत्यापित नहीं हुआ। फिर से लॉगिन करें।'))
         return
       }
-      if (e.message === 'denied' && admin) {
+      if (e.message === 'denied') {
         setData(null)
         close()
         restrict(true)
@@ -230,7 +235,8 @@ function App() {
         const result = await api({ type: 'load', admin, since: d.revision, viewer: d.profile.id })
         if (!alive || version !== seq.current) return
         setSyncFailed(false)
-        if (!result.unchanged) setData(result)
+        if (result.redirect) location.hash = result.redirect
+        else if (!result.unchanged) setData(result)
       } catch (e) {
         if (alive && version === seq.current) {
           if (['login', 'denied'].includes(e.message)) run({ type: 'load' })
@@ -265,17 +271,10 @@ function App() {
     language(!hi)
     drop('')
   }
-  async function enter(target, sample = false) {
-    lock(true)
-    try {
-      if (sample) await api({ type: 'sample' })
-      login(true)
-      location.hash = target
-    } catch (e) {
-      fail(e)
-    } finally {
-      lock(false)
-    }
+  async function enter(target) {
+    restrict(false)
+    login(true)
+    location.hash = target
   }
   async function signOut() {
     ++seq.current
@@ -304,7 +303,7 @@ function App() {
         <Home page={page} session={session} enter={enter} signOut={signOut} changeLang={changeLang} />
       </UI.Provider>
     )
-  if (admin && restricted)
+  if (restricted)
     return (
       <main className="center">
         <section className="card stack login">
@@ -312,7 +311,7 @@ function App() {
           <h2>{t('Superadmin access only', 'केवल सुपरएडमिन के लिए')}</h2>
           <p>
             {t(
-              'Use the verified owner account to open this page.',
+              'Use the verified owner account. For first access, sign in with Google.',
               'इस पेज के लिए मालिक के सत्यापित खाते से लॉगिन करें।',
             )}
           </p>
@@ -394,7 +393,7 @@ function App() {
                 <ArrowUpRight size={15} />
               </a>
             )}
-            {d.canAdmin && (
+            {d.canAdmin && !admin && (
               <a className="navItem switch" href={admin ? '#dashboard' : '#admin'}>
                 <ShieldCheck size={19} />
                 {admin ? t('Investor Portal', 'निवेशक पोर्टल') : t('Superadmin', 'सुपरएडमिन')}
@@ -411,7 +410,7 @@ function App() {
             <h2>{t(current[2], current[3])}</h2>
             <span className="demo">
               <FlaskConical size={14} />
-              {t('Demo mode', 'डेमो मोड')}
+              {t('Simulation', 'सिमुलेशन')}
             </span>
             <div className="tools">
               <button className="lang" onClick={changeLang} aria-label="Switch language">
@@ -446,7 +445,7 @@ function App() {
                   <a href={admin ? '#admin' : '#profile'}>
                     {name} · {admin ? 'Admin' : d.profile.id}
                   </a>
-                  {d.canAdmin && (
+                  {d.canAdmin && !admin && (
                     <a href={admin ? '#dashboard' : '#admin'}>
                       {admin ? t('Investor Portal', 'निवेशक पोर्टल') : t('Admin Panel', 'एडमिन पैनल')}
                     </a>
@@ -487,7 +486,7 @@ function App() {
             {lastChange ? (
               <a href="#admin-transactions">{lastChange} ↗</a>
             ) : (
-              t('Demo record saved', 'डेमो रिकॉर्ड सेव हुआ')
+              t('Record saved', 'रिकॉर्ड सेव हुआ')
             )}
           </div>
         )}

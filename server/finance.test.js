@@ -1,52 +1,57 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { calculator, month, paise, quote, status, illustration } from './finance.js'
-import { seed, change, view } from './ledger.js'
-import { localAccess } from './demoAccess.js'
-import { authorize, isSuperadmin } from './permissions.js'
-test('local registration, sign-out, sign-in and isolation from admin records', () => {
-  const s = seed()
-  const account = {
-    type: 'register',
-    name: 'Test investor',
-    email: 'demo@example.test',
-    password: 'Sample-only-987',
-  }
-  assert.throws(() => localAccess(s, { type: 'load' }), /login/)
-  assert.equal(localAccess(s, account).canAdmin, false)
-  const id = s.viewer
-  assert.throws(() => localAccess(s, account), /exists/)
-  assert.equal(view(s, id).items.length, 0)
-  assert.equal(view(s, id).tracking, undefined)
-  assert.equal(JSON.stringify(s).includes(account.password), false)
-  assert.equal(JSON.stringify(view(s, id, true)).includes(s.localLogins[id].hash), false)
-  localAccess(s, { type: 'logout' })
-  assert.equal(localAccess(s, { type: 'session' }).signedIn, false)
-  localAccess(s, { ...account, type: 'signIn' })
-  assert.equal(s.viewer, id)
+import { seed, change, view, emptyLedger } from './ledger.js'
+
+import { authorize, isSuperadmin, ownerAccess } from './permissions.js'
+test('new admin ledger has no sample users, reserve, transactions or funding', () => {
+  const v = view(emptyLedger('2026-12-17'), 'owner', true)
+  for (const field of ['users', 'rounds', 'items', 'payments', 'events', 'requests', 'reserves', 'audit'])
+    assert.deepEqual(v[field], [])
+  assert.equal(v.reserveBalance, 0)
+  assert.equal(v.summary.amount, 0)
 })
 test('verified personal email is the only owner in either storage mode', () => {
   const email = 'owner@example.test'
   const verified = { uid: 'owner', email, email_verified: true, firebase: { sign_in_provider: 'google.com' } }
-  assert.equal(isSuperadmin(verified, email.toUpperCase()), true)
-  assert.equal(isSuperadmin({ ...verified, firebase: { sign_in_provider: 'password' } }, email), true)
+  assert.equal(isSuperadmin(verified, email.toUpperCase(), 'owner'), true)
+  assert.equal(
+    isSuperadmin({ ...verified, firebase: { sign_in_provider: 'password' } }, email, 'owner'),
+    true,
+  )
   for (const identity of [
     null,
+    { ...verified, uid: 'other' },
     { ...verified, email_verified: false },
     { ...verified, email: 'other@example.test', admin: true },
   ]) {
-    assert.equal(isSuperadmin(identity, email), false)
-    assert.throws(() => authorize({ type: 'load', admin: true }, identity, email), /denied/)
+    assert.equal(isSuperadmin(identity, email, 'owner'), false)
+    assert.throws(() => authorize({ type: 'load', admin: true }, identity, email, 'owner'), /denied/)
   }
+  assert.equal(isSuperadmin(verified, email), false)
   assert.equal(isSuperadmin(verified, ''), false)
   assert.equal(isSuperadmin(verified, undefined), false)
   assert.equal(isSuperadmin(verified, 'two@example.test,' + email), false)
 })
-test('sample and local email profiles are investor only', () => {
-  const s = seed()
-  assert.equal(localAccess(s, { type: 'sample' }).canAdmin, false)
-  assert.equal(localAccess(s, { type: 'session' }).canAdmin, false)
-  assert.equal(authorize({ type: 'load' }, null, 'owner@example.test').canAdmin, false)
+test('admin reads and changes require configured UID and verified email together', () => {
+  const identity = {
+    uid: 'abc',
+    email: 'owner@example.test',
+    email_verified: true,
+    firebase: { sign_in_provider: 'google.com' },
+  }
+  const env = { SUPERADMIN_UID: 'abc', SUPERADMIN_EMAIL: identity.email }
+  for (const type of ['load', 'review', 'round', 'payment', 'reserve', 'illustration']) {
+    const action = { type, admin: true }
+    assert.equal(ownerAccess(action, identity, env).admin, true)
+    for (const user of [
+      { ...identity, uid: 'xyz' },
+      { ...identity, email: 'other@example.test' },
+      { ...identity, email_verified: false },
+    ])
+      assert.throws(() => ownerAccess(action, user, env), /denied/)
+    assert.throws(() => ownerAccess(action, identity, {}), /denied/)
+  }
 })
 test('admin reserve forecast updates as withdrawals are completed', () => {
   const s = seed()

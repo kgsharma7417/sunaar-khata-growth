@@ -1,25 +1,31 @@
-import { randomUUID, createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
-import { seed, change, view } from './ledger.js'
+import { createHash } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { homedir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
+import { emptyLedger, change, view, adminActions } from './ledger.js'
 import { calculator, check, illustration } from './finance.js'
-import { localAccess } from './demoAccess.js'
-import { authorize } from './permissions.js'
+import { ownerAccess } from './permissions.js'
 
-function processAction(s, a, identity, permissions, shared) {
-  const { admin, canAdmin } = permissions
-  let owner = s.viewer
-  if (identity) {
-    const key = shared ? identity.uid : createHash('sha256').update(identity.uid).digest('hex')
-    const accounts = shared ? (s.accounts ||= {}) : (s.accountLinks ||= {})
+const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
+function processAction(s, a, identity, env) {
+  const { admin, canAdmin } = ownerAccess(a, identity, env)
+  if (canAdmin && !admin) {
+    check(a.type === 'load', 'denied')
+    return { redirect: 'admin' }
+  }
+  if (a.type === 'illustration') return illustration(a)
+  check(a.type !== 'clock' && (!admin || a.type === 'load' || adminActions.includes(a.type)), 'denied')
+  let owner = 'owner'
+  if (!admin) {
+    const key = createHash('sha256').update(identity.uid).digest('hex')
+    const accounts = (s.accounts ||= {})
     if (!Object.hasOwn(accounts, key)) {
+      check(a.type === 'load', 'login')
       const id = 'SK-' + (101 + s.users.length)
       accounts[key] = id
-      const profile = { id, name: 'Demo Investor', nominee: null, verified: false }
-      if (shared) {
-        profile.email = identity.email
-        profile.name = identity.email.split('@')[0]
-      }
-      s.users.push(profile)
+      const name = (identity.name?.trim() || identity.email.split('@')[0]).slice(0, 60)
+      s.users.push({ id, name, email: identity.email, nominee: null, verified: false })
       s.revision++
       s.audit.unshift({
         id: s.revision,
@@ -32,65 +38,112 @@ function processAction(s, a, identity, permissions, shared) {
     }
     owner = accounts[key]
   }
-  check(owner, 'login')
   if (a.type === 'load' && a.viewer === owner && a.since === s.revision) return { unchanged: true }
   if (a.type !== 'load') {
-    check(!a.viewer || a.viewer === owner, 'stale')
+    check(a.viewer === owner, 'stale')
     change(s, a, owner, admin)
   }
   return { ...view(s, owner, admin), canAdmin, admin }
 }
 
-async function authenticated(projectId, req) {
+async function authenticated(env, req, integration) {
+  const projectId = env.VITE_FIREBASE_PROJECT_ID
   check(!!projectId, 'configuration')
+  const emulator = integration && projectId === 'demo-sunaar-khata'
+  check(!process.env.FIREBASE_AUTH_EMULATOR_HOST || emulator, 'configuration')
   const { initializeApp, getApps } = await import('firebase-admin/app')
   const { getAuth } = await import('firebase-admin/auth')
   const app = getApps().find((x) => x.name === projectId) || initializeApp({ projectId }, projectId)
   const token = req.headers.authorization?.match(/^Bearer ([^\s]+)$/)?.[1]
   check(token, 'login')
+  const verifyRevocation =
+    emulator || env.VITE_FIREBASE_DEMO === 'true' || !!process.env.GOOGLE_APPLICATION_CREDENTIALS
   const auth = await getAuth(app)
-    .verifyIdToken(token)
+    .verifyIdToken(token, verifyRevocation)
     .catch(() => null)
   check(auth?.email && ['password', 'google.com'].includes(auth.firebase?.sign_in_provider), 'login')
+  // Without server credentials check the current owner account through Firebase Auth's user endpoint.
+  if (!verifyRevocation && auth.email.toLowerCase() === env.SUPERADMIN_EMAIL?.trim().toLowerCase()) {
+    const result = await fetch(
+      'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' +
+        encodeURIComponent(env.VITE_FIREBASE_API_KEY),
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: token }),
+        signal: AbortSignal.timeout(8000),
+      },
+    )
+    const current = (await result.json()).users?.[0]
+    check(
+      result.ok &&
+        current?.localId === auth.uid &&
+        current.email === auth.email &&
+        !current.disabled &&
+        Number(current.validSince || 0) <= auth.auth_time,
+      'login',
+    )
+    check(current.emailVerified === true, 'denied')
+  }
   return { app, auth }
 }
-async function firebase(app, auth, a, permissions) {
+
+function update(saved, action, auth, env) {
+  const date = today()
+  const s = saved || emptyLedger(date)
+  const prior = s.revision
+
+  if (s.date !== date) {
+    s.date = date
+    s.revision++
+  }
+  const result = processAction(s, action, auth, env)
+  const changed = !saved || prior !== s.revision
+  return { result, state: changed ? s : null }
+}
+async function firebase(app, auth, action, env) {
   const { getFirestore } = await import('firebase-admin/firestore')
   const db = getFirestore(app)
-  const ref = db.collection('growthDemo').doc('ledger-v1')
+  const ref = db.collection('growthDemo').doc('accounts-v2')
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref)
-    const state = snap.exists ? snap.data() : seed()
-    const rev = state.revision
-    const result = processAction(state, a, auth, permissions, true)
-    if (rev !== state.revision || !snap.exists) tx.set(ref, state)
+    const { state, result } = update(snap.data(), action, auth, env)
+    if (state) tx.set(ref, state)
     return result
   })
 }
 
-// A localhost cookie locates demo records. It never grants superadmin access.
-function local(req, res, a, auth, permissions) {
-  const key = req.headers.cookie?.match(/(?:^|; )sk_test=([a-f0-9-]{36})(?:;|$)/)?.[1] || randomUUID()
-  res.setHeader('Set-Cookie', 'sk_test=' + key + '; Path=/api; HttpOnly; SameSite=Strict; Max-Age=2592000')
-  const file = '.demo/' + key + '.json'
-  mkdirSync('.demo', { recursive: true })
-  const s = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : seed()
-  const rev = s.revision
-  // Discard legacy Google sessions that used to rely on the demo cookie alone.
-  if (s.viewer && Object.values(s.accountLinks || {}).includes(s.viewer)) s.viewer = null
-  const previous = s.viewer
-  // The owner may be reviewing a local investor's requests in a separate tab.
-  if (auth && !permissions.canAdmin) s.viewer = null
-  const result = auth
-    ? processAction(s, a, auth, permissions, false)
-    : (localAccess(s, a) ?? processAction(s, a, null, permissions, false))
-  if (s.revision !== rev || s.viewer !== previous || !existsSync(file)) {
-    writeFileSync(file + '.tmp', JSON.stringify(s))
-    renameSync(file + '.tmp', file)
+// One server-owned database per Firebase project, outside the public Vite directory.
+function localStore(env, integration) {
+  let db
+  return (auth, action) => {
+    if (!db) {
+      const project = env.VITE_FIREBASE_PROJECT_ID
+      check(/^[a-z0-9-]+$/.test(project), 'configuration')
+      const dir = resolve(homedir(), '.sunaar-khata')
+      if (!integration) mkdirSync(dir, { recursive: true })
+      db = new DatabaseSync(integration ? ':memory:' : resolve(dir, project + '.sqlite'))
+      db.exec(
+        'PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS records (id INTEGER PRIMARY KEY, value TEXT NOT NULL)',
+      )
+    }
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const saved = db.prepare('SELECT value FROM records WHERE id=1').get()
+      const { state, result } = update(saved && JSON.parse(saved.value), action, auth, env)
+      if (state)
+        db.prepare('INSERT OR REPLACE INTO records(id,value) VALUES (1,?)').run(JSON.stringify(state))
+      db.exec('COMMIT')
+      return result
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
   }
-  return result
 }
-export function api(env) {
+
+export function api(env, integration = false) {
+  const local = localStore(env, integration)
   return async (req, res, next) => {
     if (req.url !== '/api/demo') return next()
     res.setHeader('Content-Type', 'application/json')
@@ -107,15 +160,8 @@ export function api(env) {
       const a = JSON.parse(raw)
       if (a.type === 'calculate') return res.end(JSON.stringify(calculator(a)))
       const shared = env.VITE_FIREBASE_DEMO === 'true'
-      const { app, auth } =
-        shared || req.headers.authorization ? await authenticated(env.VITE_FIREBASE_PROJECT_ID, req) : {}
-      const permissions = authorize(a, auth, env.SUPERADMIN_EMAIL)
-      const result =
-        a.type === 'illustration'
-          ? illustration(a)
-          : shared
-            ? await firebase(app, auth, a, permissions)
-            : local(req, res, a, auth, permissions)
+      const { app, auth } = await authenticated(env, req, integration)
+      const result = shared ? await firebase(app, auth, a, env) : local(auth, a)
       res.end(JSON.stringify(result))
     } catch (err) {
       const code = /^[a-z]+$/.test(err.message) ? err.message : 'invalid'

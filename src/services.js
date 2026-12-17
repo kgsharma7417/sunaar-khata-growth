@@ -1,6 +1,5 @@
 import { initializeApp } from 'firebase/app'
 const env = import.meta.env
-export const cloud = env.VITE_FIREBASE_DEMO === 'true'
 export const app = env.VITE_FIREBASE_PROJECT_ID
   ? initializeApp({
       apiKey: env.VITE_FIREBASE_API_KEY,
@@ -35,9 +34,7 @@ async function initAuth() {
 }
 export async function watchAuth(cb) {
   if (app) await initAuth()
-  if (cloud && !auth) throw Error('configuration')
-  if (auth?.currentUser) cb(true)
-  else cb(!cloud && (await api({ type: 'session' })).signedIn)
+  cb(!!auth?.currentUser)
 }
 export async function googleAccess() {
   await initAuth()
@@ -45,18 +42,16 @@ export async function googleAccess() {
   provider.setCustomParameters({ prompt: 'select_account' })
   await sdk.signInWithPopup(auth, provider)
 }
-export async function emailAccess(register, email, password, name, superadmin = false) {
-  if (!cloud && !superadmin) return api({ type: register ? 'register' : 'signIn', email, password, name })
+export async function emailAccess(register, email, password, name) {
   await initAuth()
   if (register) {
-    await sdk.createUserWithEmailAndPassword(auth, email, password)
-    const user = await api({ type: 'load' })
-    await api({ type: 'profile', revision: user.revision, name })
+    const { user } = await sdk.createUserWithEmailAndPassword(auth, email, password)
+    await sdk.updateProfile(user, { displayName: name })
+    await user.getIdToken(true)
   } else await sdk.signInWithEmailAndPassword(auth, email, password)
 }
 export async function logout() {
   if (auth?.currentUser) await sdk.signOut(auth)
-  if (!cloud) await api({ type: 'logout' })
 }
 export const artwork =
   env.VITE_CLOUDINARY_CLOUD_NAME && env.VITE_CLOUDINARY_PUBLIC_ID

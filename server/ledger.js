@@ -6,7 +6,7 @@ const get = (items, key) => items.find((i) => i.id === key)
 const methods = ['UPI', 'Bank transfer', 'Cash']
 const total = (items, field) => items.reduce((n, i) => n + i[field], 0)
 const validDate = (s) =>
-  /^202[7-9]-\d\d-\d\d$|^20[3-9]\d-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s)) && iso(s) === s
+  /^202[0-9]-\d\d-\d\d$|^20[3-9]\d-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s)) && iso(s) === s
 function transaction(s, owner, type, amount, method, date, investment, ref = randomUUID()) {
   check(!s.events.some((e) => e.ref === ref), 'duplicate')
   const event = { id: id('TX', s.events.length + 1), owner, type, amount, method, date, investment, ref }
@@ -49,6 +49,20 @@ function round(s, target, start, end) {
   const item = { id: id('FR', s.rounds.length + 1), target, confirmed: 0, start, end, state: 'Open' }
   s.rounds.unshift(item)
   return item
+}
+export function emptyLedger(date) {
+  return {
+    date,
+    users: [],
+    rounds: [],
+    items: [],
+    requests: [],
+    payments: [],
+    events: [],
+    audit: [],
+    reserves: [],
+    revision: 0,
+  }
 }
 export function seed() {
   const s = {
@@ -241,9 +255,9 @@ export function change(s, a, user, admin = false) {
         if (renewal) capacity(get(s.rounds, w.round), renewal, date)
         if (cash) {
           const ref = reference(s, a.ref)
-          check(s.reserves[0].amount >= cash, 'reserve')
+          check((s.reserves[0]?.amount ?? 0) >= cash, 'reserve')
           transaction(s, w.owner, renewal ? 'Interest' : 'Withdrawal', cash, w.method, date, old.id, ref)
-          s.reserves.unshift({ date, amount: s.reserves[0].amount - cash, request: w.id, ref })
+          s.reserves.unshift({ date, amount: (s.reserves[0]?.amount ?? 0) - cash, request: w.id, ref })
           w.ref = ref
         }
         if (renewal) {
@@ -358,7 +372,7 @@ export function view(s, user, admin = false) {
   const tracking = admin
     ? {
         cashDue,
-        reserveAfterRequests: s.reserves[0].amount - cashDue,
+        reserveAfterRequests: (s.reserves[0]?.amount ?? 0) - cashDue,
         approvals: s.payments.filter((p) => p.status === 'Pending').length,
         pendingAmount: total(
           s.payments.filter((p) => p.status === 'Pending'),
@@ -380,7 +394,7 @@ export function view(s, user, admin = false) {
   return {
     date: s.date,
     revision: s.revision,
-    profile: profile(get(s.users, user)),
+    profile: admin ? { id: 'owner', name: 'Superadmin' } : profile(get(s.users, user)),
     items,
     requests,
     events,
@@ -411,6 +425,14 @@ export function view(s, user, admin = false) {
       active: active.length,
       completed: items.length - active.length,
     },
-    ...(admin ? { tracking, users: tracking.accounts, reserves: s.reserves, audit: s.audit } : {}),
+    ...(admin
+      ? {
+          tracking,
+          users: tracking.accounts,
+          reserveBalance: s.reserves[0]?.amount ?? 0,
+          reserves: s.reserves,
+          audit: s.audit,
+        }
+      : {}),
   }
 }

@@ -97,7 +97,7 @@ export function Investors() {
                 disabled={busy || p.verified}
                 onClick={() => run({ type: 'verify', user: p.id })}
               >
-                {p.verified ? t('Reviewed', 'जाँच पूरी') : t('Verify demo', 'डेमो सत्यापन')}
+                {p.verified ? t('Reviewed', 'जाँच पूरी') : t('Review profile', 'प्रोफ़ाइल जाँचें')}
               </button>
             </div>
           </div>
@@ -232,7 +232,7 @@ export default function Admin() {
     [
       Landmark,
       t('Cash reserve', 'नकद रिज़र्व'),
-      moneyOf(d.reserves[0].amount),
+      moneyOf(d.reserveBalance),
       'reports',
       moneyOf(g.cashDue) + ' ' + t('requested', 'अनुरोध'),
     ],
@@ -257,10 +257,10 @@ export default function Admin() {
           <button disabled={busy} className="btn" onClick={() => run({ type: 'load' })} aria-label="Refresh">
             <RefreshCw size={15} />
           </button>
-          <button className="btn" onClick={() => open('clock')}>
+          <span className="btn">
             <CalendarDays size={16} />
             {date(d.date, hi)}
-          </button>
+          </span>
           <button className="btn" onClick={() => open('choose')}>
             <ArrowDownToLine size={16} />
             {t('Shop settlement', 'दुकान से निपटान')}
@@ -312,7 +312,7 @@ export default function Admin() {
               {t('Record reserve', 'रिज़र्व दर्ज करें')} <ArrowUpRight size={16} />
             </button>
           </div>
-          <Row label={t('Available cash', 'उपलब्ध नकद')}>{moneyOf(d.reserves[0].amount)}</Row>
+          <Row label={t('Available cash', 'उपलब्ध नकद')}>{moneyOf(d.reserveBalance)}</Row>
           <Row label={t('Pending cash payouts', 'लंबित नकद भुगतान')}>{moneyOf(g.cashDue)}</Row>
           <Row
             label={
