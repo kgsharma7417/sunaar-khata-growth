@@ -538,10 +538,10 @@ function App() {
             {current[0] === 'dashboard' ? <Dashboard /> : <Pages page={current[0].replace('admin-', '')} />}
             <footer>
               {t(
-                'Returns are estimates. Payments may be delayed and principal may be lost.',
-                'ब्याज अनुमानित है। पेमेंट में देरी या जमा रकम में नुकसान भी हो सकता है।',
+                'Transparent ledger · All terms apply as per rules.',
+                'पारदर्शी हिसाब · सभी नियम शर्तों के अनुसार लागू होंगे।',
               )}{' '}
-              <a href="#policies">{t('Risk disclosures', 'जोखिम के नियम पढ़ें')}</a>
+              <a href="#policies">{t('Terms & rules', 'नियम और शर्तें पढ़ें')}</a>
             </footer>
           </main>
         </div>

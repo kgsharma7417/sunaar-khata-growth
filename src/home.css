@@ -126,6 +126,13 @@
   font-weight: 600;
   color: var(--gold);
 }
+:lang(hi) .intro h1 em {
+  font-style: normal;
+  font-family: var(--sans);
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  font-size: 0.78em;
+}
 .introText p {
   font-size: 16px;
   line-height: 1.75;
@@ -417,10 +424,10 @@
     gap: 16px;
   }
   .homeArt {
-    order: -1;
-    margin: 0 auto 4px;
+    order: 2;
+    margin: 4px auto 0;
     width: 100%;
-    max-width: 440px;
+    max-width: 480px;
     border-radius: 20px;
   }
   .introText {
@@ -448,24 +455,30 @@
     margin: 20px 0 14px;
   }
   .termsStrip {
-    padding: 18px 6px;
-    align-items: flex-start;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 6px 16px;
   }
   .termsStrip > div {
-    flex-direction: column;
-    text-align: center;
-    padding: 0 6px;
-    gap: 8px;
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+    padding: 13px 0;
+    gap: 14px;
+  }
+  .termsStrip > div + div {
+    border-left: 0;
+    border-top: 1px solid var(--line);
   }
   .termsStrip b {
-    font-size: 16px;
+    font-size: 18px;
   }
   .termsStrip span {
-    padding: 8px;
+    padding: 10px;
   }
   .termsStrip svg {
-    width: 18px;
-    height: 18px;
+    width: 19px;
+    height: 19px;
   }
   .riskText {
     font-size: 12.5px;

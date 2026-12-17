@@ -2,11 +2,11 @@ import { writeFile } from 'node:fs/promises'
 import { build, loadEnv } from 'vite'
 
 // Cloudflare supplies the web app configuration. Do not read the local .env files.
-const web = loadEnv('pages', 'cloudflare', 'VITE_FIREBASE_')
+const web = loadEnv('pages', 'cloudflare', ['VITE_FIREBASE_', 'VITE_COMMUNITY_URL'])
 for (const field of ['API_KEY', 'AUTH_DOMAIN', 'PROJECT_ID', 'APP_ID']) {
   if (!web['VITE_FIREBASE_' + field]) throw new Error('Missing Firebase web setting ' + field)
 }
-await build({ mode: 'pages', envDir: 'cloudflare', envPrefix: 'VITE_FIREBASE_' })
+await build({ mode: 'pages', envDir: 'cloudflare', envPrefix: ['VITE_FIREBASE_', 'VITE_COMMUNITY_URL'] })
 await writeFile(
   'dist/_headers',
   `/*

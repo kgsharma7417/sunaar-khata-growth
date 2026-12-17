@@ -111,8 +111,9 @@ summary:focus-visible {
 input:focus,
 select:focus {
   outline: none;
-  border-color: var(--gold-bright);
-  box-shadow: 0 0 0 3px rgba(207, 150, 40, 0.16);
+  background: #ffffff;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(154, 106, 18, 0.14);
 }
 h1,
 h2,

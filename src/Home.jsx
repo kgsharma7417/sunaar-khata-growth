@@ -227,7 +227,7 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
   const access = !signed && !['home', 'learn', 'faq', 'terms'].includes(page)
 
   return (
-    <div className="site">
+    <div className="site" lang={hi ? 'hi' : 'en'}>
       <div className="topline">
         <div className="siteHeader">
           <Brand />
@@ -352,11 +352,11 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
             </div>
             <p className="riskText">
               {t(
-                'Returns are estimates. Delayed payments and loss of principal are possible.',
-                'ब्याज अनुमानित है। पेमेंट में देरी या जमा रकम में नुकसान भी हो सकता है।',
+                'Gold & silver lending community. Read full rules & withdrawal terms before investing.',
+                'सोना-चाँदी गिरवी कारोबार पर आधारित कम्युनिटी। निवेश से पहले नियम व शर्तें पढ़ें।',
               )}{' '}
               <a className="gold" href="#terms">
-                {t('Read risk disclosures', 'जोखिम पढ़ें')} ↗
+                {t('Read terms & rules', 'शर्तें पढ़ें')} ↗
               </a>
             </p>
             <div className="homeHeading between">
@@ -406,8 +406,8 @@ export default function Home({ page, session, enter, signOut, changeLang }) {
             <strong>Sunaar Khata · {t('Growth Community', 'ग्रोथ कम्युनिटी')}</strong>
             <small>
               {t(
-                'Returns are estimates and not guaranteed. Delayed payments and principal loss are possible.',
-                'ब्याज अनुमानित है, पक्का नहीं। पेमेंट में देरी या जमा रकम में नुकसान संभव है।',
+                'Transparent manual ledger for gold & silver lending.',
+                'सोना-चाँदी गिरवी कारोबार के लिए पारदर्शी और आसान हिसाब।',
               )}
             </small>
           </div>
